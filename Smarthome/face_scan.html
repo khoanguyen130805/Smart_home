@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Nhà Thông Minh · Quét Khuôn Mặt</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_detection/face_detection.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<style>
+:root{
+  --bg:#03070f;--bg2:#0c1526;--border:#162440;
+  --cyan:#22d3ee;--green:#10b981;--red:#ef4444;
+  --orange:#f59e0b;--text:#e2e8f0;--text2:#64748b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{
+  background:var(--bg);color:var(--text);
+  font-family:'Segoe UI',system-ui,sans-serif;
+  height:100vh;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;
+}
+
+/* ══ HEADER ══ */
+.hdr{
+  width:100%;padding:12px 16px;
+  background:rgba(3,7,15,.95);backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:10px;
+  position:fixed;top:0;z-index:100;
+}
+.hdr-icon{width:30px;height:30px;border-radius:8px;
+  background:linear-gradient(135deg,#3b82f6,#22d3ee);
+  display:flex;align-items:center;justify-content:center;font-size:15px}
+.hdr-title{font-size:.85rem;font-weight:700}
+.hdr-title span{color:var(--cyan)}
+.hdr-back{margin-left:auto;font-size:.65rem;color:var(--cyan);
+  text-decoration:none;border:1px solid rgba(34,211,238,.3);
+  border-radius:6px;padding:4px 10px}
+
+/* ══ CAMERA WRAP ══ */
+.cam-wrap{
+  position:fixed;top:54px;left:0;right:0;bottom:0;
+  background:#000;overflow:hidden;
+}
+#video{
+  width:100%;height:100%;object-fit:cover;
+  transform:scaleX(-1);display:block;
+}
+#overlay{
+  position:absolute;top:0;left:0;width:100%;height:100%;
+  transform:scaleX(-1);pointer-events:none;
+}
+
+/* ══ SCAN FRAME ══ */
+.scan-frame{
+  position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:220px;height:270px;
+  border-radius:120px;
+  border:3px solid rgba(34,211,238,.5);
+  box-shadow:0 0 0 4000px rgba(0,0,0,.45);
+  pointer-events:none;
+  transition:border-color .4s, box-shadow .4s;
+}
+.scan-frame.detecting{
+  border-color:var(--orange);
+  box-shadow:0 0 0 4000px rgba(0,0,0,.45),0 0 30px rgba(245,158,11,.4);
+}
+.scan-frame.matched{
+  border-color:var(--green);
+  box-shadow:0 0 0 4000px rgba(0,0,0,.45),0 0 40px rgba(16,185,129,.5);
+  animation:pulse-green .6s ease-in-out 3;
+}
+.scan-frame.failed{
+  border-color:var(--red);
+  box-shadow:0 0 0 4000px rgba(0,0,0,.45),0 0 30px rgba(239,68,68,.4);
+  animation:shake .4s ease-in-out;
+}
+
+/* Scan line */
+.scan-line{
+  position:absolute;left:8px;right:8px;height:2px;
+  background:linear-gradient(90deg,transparent,var(--cyan),transparent);
+  top:0;
+  animation:scan-move 2s ease-in-out infinite;
+  border-radius:1px;opacity:.8;
+}
+.scan-frame.matched .scan-line,
+.scan-frame.failed .scan-line{animation:none;opacity:0}
+
+/* Corner marks */
+.scan-frame::before,.scan-frame::after{
+  content:'';position:absolute;
+  width:20px;height:20px;border-color:var(--cyan);border-style:solid;
+}
+.scan-frame::before{top:-3px;left:-3px;border-width:3px 0 0 3px;border-radius:12px 0 0 0}
+.scan-frame::after {bottom:-3px;right:-3px;border-width:0 3px 3px 0;border-radius:0 0 12px 0}
+
+/* ══ STATUS BOX ══ */
+.status-box{
+  position:absolute;bottom:90px;left:50%;transform:translateX(-50%);
+  text-align:center;width:280px;
+}
+.status-icon{font-size:2rem;margin-bottom:6px;
+  filter:drop-shadow(0 0 8px currentColor)}
+.status-text{
+  font-size:.9rem;font-weight:700;margin-bottom:4px;
+  text-shadow:0 2px 8px rgba(0,0,0,.8);
+}
+.status-sub{font-size:.7rem;color:rgba(255,255,255,.6);
+  text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.conf-bar{
+  width:200px;height:5px;background:rgba(255,255,255,.1);
+  border-radius:3px;margin:8px auto 0;overflow:hidden;
+}
+.conf-fill{height:100%;border-radius:3px;transition:width .3s,background .3s}
+
+/* ══ BOTTOM PANEL ══ */
+.bottom-panel{
+  position:absolute;bottom:0;left:0;right:0;
+  background:linear-gradient(to top,rgba(3,7,15,.98),rgba(3,7,15,.7));
+  padding:12px 16px 24px;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.ip-row{
+  display:flex;align-items:center;gap:8px;width:100%;max-width:320px;
+}
+.ip-label{font-size:.62rem;color:var(--text2);white-space:nowrap}
+.ip-input{
+  flex:1;background:rgba(22,36,64,.8);border:1px solid var(--border);
+  color:var(--cyan);border-radius:7px;padding:7px 10px;
+  font-size:.75rem;font-family:monospace;outline:none;
+}
+.btn-scan{
+  width:100%;max-width:320px;padding:13px;
+  background:linear-gradient(135deg,#1d4ed8,#0e7490);
+  color:#fff;border:none;border-radius:12px;
+  font-size:.9rem;font-weight:800;cursor:pointer;
+  letter-spacing:.05em;transition:all .2s;
+  box-shadow:0 4px 20px rgba(29,78,216,.4);
+}
+.btn-scan:hover{filter:brightness(1.15)}
+.btn-scan:disabled{opacity:.5;cursor:not-allowed}
+.btn-scan.scanning{
+  background:linear-gradient(135deg,#065f46,#0e7490);
+  animation:pulse-btn 1.5s ease-in-out infinite;
+}
+.btn-register{
+  font-size:.65rem;color:var(--text2);background:none;
+  border:none;cursor:pointer;text-decoration:underline;
+  text-underline-offset:3px;padding:2px;
+}
+
+/* ══ RESULT OVERLAY ══ */
+.result-overlay{
+  position:fixed;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  z-index:200;opacity:0;pointer-events:none;
+  transition:opacity .4s;
+  background:rgba(3,7,15,.85);backdrop-filter:blur(8px);
+}
+.result-overlay.show{opacity:1;pointer-events:all}
+.result-card{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:20px;padding:32px 28px;text-align:center;
+  max-width:280px;width:90%;
+}
+.result-emoji{font-size:3.5rem;margin-bottom:12px}
+.result-title{font-size:1.2rem;font-weight:800;margin-bottom:6px}
+.result-sub{font-size:.78rem;color:var(--text2);margin-bottom:16px;line-height:1.5}
+.result-name{
+  font-size:1rem;font-weight:700;color:var(--cyan);
+  background:rgba(34,211,238,.1);border:1px solid rgba(34,211,238,.25);
+  border-radius:8px;padding:8px 16px;margin-bottom:16px;
+}
+.btn-again{
+  width:100%;padding:11px;border-radius:10px;
+  background:rgba(59,130,246,.15);color:#60a5fa;
+  border:1px solid rgba(59,130,246,.35);
+  font-size:.8rem;font-weight:700;cursor:pointer;
+}
+
+/* ══ ANIMATIONS ══ */
+@keyframes scan-move{
+  0%{top:8px;opacity:.8}50%{top:calc(100% - 10px);opacity:1}100%{top:8px;opacity:.8}
+}
+@keyframes pulse-green{
+  0%,100%{box-shadow:0 0 0 4000px rgba(0,0,0,.45),0 0 20px rgba(16,185,129,.3)}
+  50%{box-shadow:0 0 0 4000px rgba(0,0,0,.45),0 0 60px rgba(16,185,129,.8)}
+}
+@keyframes shake{
+  0%,100%{transform:translate(-50%,-50%)}
+  20%{transform:translate(calc(-50% - 8px),-50%)}
+  40%{transform:translate(calc(-50% + 8px),-50%)}
+  60%{transform:translate(calc(-50% - 4px),-50%)}
+  80%{transform:translate(calc(-50% + 4px),-50%)}
+}
+@keyframes pulse-btn{0%,100%{opacity:1}50%{opacity:.7}}
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header class="hdr">
+  <div class="hdr-icon">🔐</div>
+  <div class="hdr-title">Quét Khuôn Mặt · <span>Mở Cửa</span></div>
+
+</header>
+
+<!-- CAMERA -->
+<div class="cam-wrap">
+  <video id="video" playsinline autoplay muted></video>
+  <canvas id="overlay"></canvas>
+
+  <!-- Scan frame -->
+  <div class="scan-frame" id="scanFrame">
+    <div class="scan-line" id="scanLine"></div>
+  </div>
+
+  <!-- Status -->
+  <div class="status-box" id="statusBox">
+    <div class="status-icon" id="statusIcon">📷</div>
+    <div class="status-text" id="statusText">Nhìn thẳng vào camera</div>
+    <div class="status-sub" id="statusSub">Đặt khuôn mặt vào khung hình</div>
+    <div class="conf-bar" id="confBar" style="display:none">
+      <div class="conf-fill" id="confFill"></div>
+    </div>
+  </div>
+
+  <!-- Bottom panel -->
+  <div class="bottom-panel">
+    <div class="ip-row">
+      <span class="ip-label">🖥 Server Python:</span>
+      <input class="ip-input" id="serverIp" value="http://192.168.1.xxx:5000" placeholder="http://192.168.1.xxx:5000">
+    </div>
+    <div style="font-size:.58rem;color:var(--text2);text-align:center;width:100%;max-width:320px">
+      ⚠ Nhập IP máy tính đang chạy <strong style="color:var(--cyan)">python server.py</strong> — không phải IP ESP32
+    </div>
+    <button class="btn-scan" id="btnScan" onclick="startScan()">
+      📷 BẮT ĐẦU QUÉT
+    </button>
+    <button class="btn-register" onclick="location.href='face_register.html'">
+      Chưa đăng ký? → Đăng ký khuôn mặt
+    </button>
+  </div>
+</div>
+
+<!-- RESULT OVERLAY -->
+<div class="result-overlay" id="resultOverlay">
+  <div class="result-card" id="resultCard">
+    <div class="result-emoji" id="resEmoji">✅</div>
+    <div class="result-title" id="resTitle">Nhận diện thành công!</div>
+    <div class="result-name" id="resName"></div>
+    <div class="result-sub" id="resSub">Cửa chính đang mở...</div>
+    <button class="btn-again" onclick="closeResult()">← Quét lại</button>
+  </div>
+</div>
+
+<script>
+/* ══ CONFIG ══ */
+let SERVER = localStorage.getItem('face_server') || 'http://localhost:5000';
+let scanning = false;
+let faceDetected = false;
+let scanTimer = null;
+let frameCount = 0;
+let lastFaceTime = 0;
+let camInstance = null;
+let faceDetection = null;
+let videoStream = null;
+
+document.getElementById('serverIp').value = SERVER;
+document.getElementById('serverIp').oninput = e => {
+  SERVER = e.target.value.trim();
+  localStorage.setItem('face_server', SERVER);
+};
+
+const video   = document.getElementById('video');
+const overlay = document.getElementById('overlay');
+const ctx     = overlay.getContext('2d');
+
+/* ══ CAMERA INIT ══ */
+async function initCamera() {
+  try {
+    videoStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+      audio: false
+    });
+    video.srcObject = videoStream;
+    await new Promise(r => video.onloadedmetadata = r);
+    overlay.width  = video.videoWidth;
+    overlay.height = video.videoHeight;
+  } catch(e) {
+    setStatus('❌', 'Không mở được camera', e.message, 'red');
+  }
+}
+
+/* ══ SCAN LOGIC ══ */
+async function startScan() {
+  if(scanning) { stopScan(); return; }
+
+  scanning = true;
+  const btn = document.getElementById('btnScan');
+  btn.textContent = '⏹ DỪNG QUÉT';
+  btn.className = 'btn-scan scanning';
+  btn.onclick = stopScan;
+
+  setStatus('🔍', 'Đang quét...', 'Nhìn thẳng vào camera', 'cyan');
+  document.getElementById('scanFrame').className = 'scan-frame';
+
+  // Chụp frame liên tục mỗi 800ms và gửi lên server
+  scanTimer = setInterval(captureAndRecognize, 800);
+}
+
+function stopScan() {
+  scanning = false;
+  clearInterval(scanTimer);
+  const btn = document.getElementById('btnScan');
+  btn.textContent = '📷 BẮT ĐẦU QUÉT';
+  btn.className = 'btn-scan';
+  btn.onclick = startScan;
+  setStatus('📷', 'Nhìn thẳng vào camera', 'Đặt khuôn mặt vào khung hình', '');
+  document.getElementById('scanFrame').className = 'scan-frame';
+  document.getElementById('confBar').style.display = 'none';
+}
+
+async function captureAndRecognize() {
+  if(!scanning) return;
+
+  // Chụp frame từ video
+  const tmpCanvas = document.createElement('canvas');
+  tmpCanvas.width  = video.videoWidth  || 640;
+  tmpCanvas.height = video.videoHeight || 480;
+  const tmpCtx = tmpCanvas.getContext('2d');
+  tmpCtx.drawImage(video, 0, 0);
+
+  // Convert sang blob
+  tmpCanvas.toBlob(async blob => {
+    if(!blob) return;
+    try {
+      const form = new FormData();
+      form.append('image', blob, 'face.jpg');
+
+      setStatus('🔍', 'Đang nhận diện...', 'Chờ server xử lý', 'cyan');
+      document.getElementById('scanFrame').className = 'scan-frame detecting';
+
+      const res = await fetch(SERVER + '/api/face/recognize', {
+        method: 'POST',
+        body: form,
+        signal: AbortSignal.timeout(5000)
+      });
+
+      if(!res.ok) throw new Error('Server lỗi ' + res.status);
+      const data = await res.json();
+
+      if(data.matched) {
+        onMatched(data);
+      } else {
+        onNoMatch(data);
+      }
+    } catch(e) {
+      setStatus('⚠️', 'Lỗi kết nối server', e.message.substring(0,40), 'orange');
+      document.getElementById('scanFrame').className = 'scan-frame';
+    }
+  }, 'image/jpeg', 0.85);
+}
+
+function onMatched(data) {
+  stopScan();
+  document.getElementById('scanFrame').className = 'scan-frame matched';
+  setStatus('✅', 'Nhận diện thành công!', 'Đang mở cửa...', 'green');
+
+  // Hiển thị conf bar
+  const conf = Math.max(0, 100 - (data.confidence || 0));
+  showConfBar(conf, 'var(--green)');
+
+  // Show result overlay
+  setTimeout(() => {
+    document.getElementById('resEmoji').textContent = '🚪';
+    document.getElementById('resTitle').textContent = 'Chào mừng về nhà!';
+    document.getElementById('resName').textContent = '👤 ' + (data.name || 'Unknown');
+    document.getElementById('resSub').textContent =
+      `Độ khớp: ${conf.toFixed(0)}% · Cửa chính đã mở`;
+    document.getElementById('resultOverlay').className = 'result-overlay show';
+    document.getElementById('resultCard').style.borderColor = 'rgba(16,185,129,.5)';
+  }, 800);
+}
+
+function onNoMatch(data) {
+  document.getElementById('scanFrame').className = 'scan-frame failed';
+  const conf = Math.max(0, 100 - (data.confidence || 100));
+  showConfBar(conf, conf > 40 ? 'var(--orange)' : 'var(--red)');
+
+  if(data.name) {
+    setStatus('❌', 'Không khớp', `${data.name} · ${conf.toFixed(0)}% · Thử lại`, 'red');
+  } else {
+    setStatus('❓', 'Không phát hiện khuôn mặt', 'Đặt mặt vào khung & nhìn thẳng', 'orange');
+  }
+
+  setTimeout(() => {
+    if(scanning) {
+      document.getElementById('scanFrame').className = 'scan-frame';
+      setStatus('🔍', 'Đang quét...', 'Nhìn thẳng vào camera', 'cyan');
+    }
+  }, 1500);
+}
+
+function closeResult() {
+  document.getElementById('resultOverlay').className = 'result-overlay';
+  document.getElementById('scanFrame').className = 'scan-frame';
+  setStatus('📷', 'Nhìn thẳng vào camera', 'Đặt khuôn mặt vào khung hình', '');
+}
+
+/* ══ UI HELPERS ══ */
+function setStatus(icon, text, sub, color) {
+  document.getElementById('statusIcon').textContent = icon;
+  document.getElementById('statusText').textContent = text;
+  document.getElementById('statusSub').textContent  = sub;
+  const colors = {
+    cyan:'var(--cyan)', green:'var(--green)',
+    red:'var(--red)', orange:'var(--orange)', '':'var(--text)'
+  };
+  document.getElementById('statusText').style.color = colors[color] || 'var(--text)';
+}
+
+function showConfBar(pct, color) {
+  const bar = document.getElementById('confBar');
+  const fill = document.getElementById('confFill');
+  bar.style.display = 'block';
+  fill.style.width = pct + '%';
+  fill.style.background = color;
+}
+
+/* ══ START ══ */
+initCamera();
+</script>
+
+<!-- ADD /api/face/recognize endpoint to server.py -->
+<!-- 
+Thêm vào server.py phần _face_routes:
+
+if method == "POST" and p == "/api/face/recognize":
+    import io
+    img_data = self.rfile.read(content_length)
+    nparr = np.frombuffer(img_data, np.uint8)
+    img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+    gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+    face = fd._detect_face(gray)
+    if face is None:
+        return self.send_json(200, {"matched": False, "confidence": 100, "name": None})
+    face = cv2.resize(face, (200, 200))
+    if not fd.MODEL_FILE.exists():
+        return self.send_json(200, {"matched": False, "confidence": 100})
+    rec = fd._get_recognizer()
+    rec.read(str(fd.MODEL_FILE))
+    fd._load_labels()
+    label_id, conf = rec.predict(face)
+    name = fd._labels.get(label_id, "?")
+    matched = conf < fd.MIN_CONFIDENCE
+    if matched:
+        fd.open_main_door(esp_ip)
+    return self.send_json(200, {"matched": matched, "confidence": float(conf), "name": name})
+-->
+</body>
+</html>

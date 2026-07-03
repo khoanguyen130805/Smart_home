@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hand Control · Digital Twin 3D</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{
+  --bg:#060a14;--bg2:#0b1120;--bg3:#111828;
+  --border:#1a2744;--border2:#243558;
+  --accent:#3b82f6;--cyan:#22d3ee;--green:#10b981;
+  --red:#ef4444;--orange:#f59e0b;--text:#e2e8f0;--text2:#64748b;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;height:100vh;overflow:hidden}
+
+/* ── CANVAS FULLSCREEN ── */
+#canvasWrap{position:fixed;inset:0;background:#060d1a;}
+#threeCanvas{width:100%;height:100%;display:block}
+
+/* ── WEBCAM góc dưới trái ── */
+#camWrap{
+  position:fixed;bottom:16px;left:16px;z-index:50;
+  width:220px;height:165px;border-radius:12px;overflow:hidden;
+  border:2px solid var(--border2);box-shadow:0 8px 32px rgba(0,0,0,.6);background:#000;
+}
+#camVideo{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+#camCanvas{position:absolute;top:0;left:0;width:100%;height:100%;transform:scaleX(-1)}
+.cam-label{position:absolute;top:6px;left:8px;font-size:.58rem;font-weight:700;
+  letter-spacing:.08em;color:#fff;text-shadow:0 1px 4px #000;}
+.cam-status{position:absolute;bottom:6px;left:8px;right:8px;font-size:.6rem;
+  color:#fff;text-shadow:0 1px 4px #000;background:rgba(0,0,0,.5);
+  border-radius:4px;padding:2px 6px;text-align:center;}
+
+/* ── PANEL PHẢI (có thể thu gọn) ── */
+#panel{
+  position:fixed;top:0;right:0;bottom:0;z-index:60;
+  width:260px;background:rgba(11,17,32,.92);
+  border-left:1px solid var(--border);
+  display:flex;flex-direction:column;overflow-y:auto;
+  backdrop-filter:blur(16px);
+  transition:transform .3s;
+}
+#panel.hidden{transform:translateX(100%);}
+
+/* Toggle panel btn */
+#togglePanel{
+  position:fixed;top:50%;right:0;z-index:70;
+  transform:translateY(-50%);
+  background:rgba(11,17,32,.9);border:1px solid var(--border2);
+  border-right:none;border-radius:8px 0 0 8px;
+  padding:10px 6px;cursor:pointer;color:var(--cyan);font-size:.7rem;
+  writing-mode:vertical-rl;letter-spacing:.1em;
+  transition:right .3s;
+}
+
+/* ── BACK BTN ── */
+#btnBack{
+  position:fixed;top:14px;left:14px;z-index:80;
+  background:rgba(11,17,32,.85);border:1px solid var(--border2);
+  color:var(--text);font-size:.72rem;font-weight:700;
+  padding:8px 14px;border-radius:9px;cursor:pointer;
+  backdrop-filter:blur(12px);letter-spacing:.06em;
+  transition:border-color .2s,background .2s;
+}
+#btnBack:hover{border-color:var(--cyan);background:rgba(34,211,238,.08);}
+
+/* ── GESTURE DISPLAY (trên 3D) ── */
+#gestureHUD{
+  position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;
+  background:rgba(11,17,32,.88);border:1px solid var(--border2);
+  border-radius:10px;padding:8px 18px;backdrop-filter:blur(12px);
+  font-size:.8rem;font-weight:700;color:var(--accent);
+  transition:color .3s,border-color .3s;min-width:200px;text-align:center;
+}
+#gestureHUD.active{color:var(--green);border-color:var(--green);}
+
+/* ── PANEL CONTENT ── */
+.p-sec{padding:14px;border-bottom:1px solid var(--border);}
+.p-title{font-size:.6rem;letter-spacing:.14em;color:var(--text2);font-weight:700;
+  text-transform:uppercase;margin-bottom:10px;}
+.guide-row{display:flex;align-items:center;gap:10px;padding:6px 0;
+  border-bottom:1px solid var(--border);}
+.guide-row:last-child{border-bottom:none}
+.g-icon{font-size:1.4rem;width:30px;text-align:center;flex-shrink:0}
+.g-name{font-size:.72rem;font-weight:700;color:var(--text)}
+.g-desc{font-size:.6rem;color:var(--text2);margin-top:1px}
+.stat-row{display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;font-size:.7rem;}
+.stat-val{font-weight:700;color:var(--cyan);font-family:monospace}
+.cam-btn{
+  width:100%;padding:10px;border-radius:9px;cursor:pointer;font-size:.75rem;
+  font-weight:700;letter-spacing:.06em;border:1px solid rgba(59,130,246,.4);
+  background:linear-gradient(135deg,rgba(59,130,246,.15),rgba(34,211,238,.1));
+  color:var(--cyan);transition:all .2s;
+}
+.cam-btn:hover{background:rgba(59,130,246,.25);}
+.cam-btn.stop{background:rgba(239,68,68,.12);color:#f87171;border-color:rgba(239,68,68,.3)}
+.sens-row{display:flex;flex-direction:column;gap:5px;margin-bottom:8px}
+.sens-row:last-child{margin-bottom:0}
+.sens-top{display:flex;justify-content:space-between;}
+.sens-name{font-size:.65rem;color:var(--text2)}
+.sens-val{font-size:.72rem;font-weight:700;color:var(--cyan);font-family:monospace}
+input[type=range]{width:100%;accent-color:var(--cyan);cursor:pointer}
+
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.pulsing{animation:pulse .8s ease-in-out infinite}
+</style>
+</head>
+<body>
+
+<!-- 3D Canvas fullscreen -->
+<div id="canvasWrap"><canvas id="threeCanvas"></canvas></div>
+
+<!-- Webcam -->
+<div id="camWrap">
+  <video id="camVideo" playsinline autoplay muted></video>
+  <canvas id="camCanvas"></canvas>
+  <div class="cam-label">📷 HAND TRACKING</div>
+  <div class="cam-status" id="camStatus">Chưa bật camera</div>
+</div>
+
+<!-- Gesture HUD -->
+<div id="gestureHUD">Chưa phát hiện cử chỉ</div>
+
+<!-- Nút back -->
+<button id="btnBack" onclick="goBack()">← ESC · Digital Twin</button>
+
+<!-- Toggle panel -->
+<button id="togglePanel" onclick="togglePanelFn()">PANEL ▶</button>
+
+<!-- Panel phải -->
+<div id="panel">
+  <!-- Hướng dẫn -->
+  <div class="p-sec">
+    <div class="p-title">📖 Hướng dẫn cử chỉ</div>
+    <div class="guide-row"><div class="g-icon">🖐</div><div><div class="g-name">Bàn tay mở</div><div class="g-desc">Di chuyển → Xoay mô hình 3D</div></div></div>
+    <div class="guide-row"><div class="g-icon">✊</div><div><div class="g-name">Nắm đấm + di</div><div class="g-desc">Di lên/xuống → Zoom</div></div></div>
+    <div class="guide-row"><div class="g-icon">✊✊</div><div><div class="g-name">2 tay nắm</div><div class="g-desc">Giãn/thu → Zoom theo khoảng cách</div></div></div>
+    <div class="guide-row"><div class="g-icon">☝️</div><div><div class="g-name">1 ngón trỏ</div><div class="g-desc">Di chuyển → Pan (trượt)</div></div></div>
+    <div class="guide-row"><div class="g-icon">✌️</div><div><div class="g-name">2 ngón (V)</div><div class="g-desc">Reset về góc nhìn mặc định</div></div></div>
+    <div class="guide-row"><div class="g-icon">👍</div><div><div class="g-name">Giơ ngón cái</div><div class="g-desc">Bật/tắt tất cả đèn</div></div></div>
+  </div>
+
+  <!-- Camera toggle -->
+  <div class="p-sec">
+    <button class="cam-btn" id="camBtn" onclick="toggleCamera()">📷 Bật Camera & Hand Tracking</button>
+  </div>
+
+  <!-- Stats -->
+  <div class="p-sec">
+    <div class="p-title">🤖 Trạng thái</div>
+    <div class="stat-row"><span>Tay phát hiện</span><span class="stat-val" id="handCount">0</span></div>
+    <div class="stat-row"><span>FPS</span><span class="stat-val" id="fpsStat">--</span></div>
+    <div class="stat-row"><span>Độ tin cậy</span><span class="stat-val" id="confStat">--%</span></div>
+    <div class="stat-row"><span>Góc X</span><span class="stat-val" id="rotX">0°</span></div>
+    <div class="stat-row"><span>Góc Y</span><span class="stat-val" id="rotY">0°</span></div>
+    <div class="stat-row"><span>Zoom</span><span class="stat-val" id="zoomStat">1.0x</span></div>
+  </div>
+
+  <!-- Sensitivity -->
+  <div class="p-sec">
+    <div class="p-title">⚙️ Độ nhạy</div>
+    <div class="sens-row">
+      <div class="sens-top"><span class="sens-name">🔄 Tốc độ xoay</span><span class="sens-val" id="vRotVal">3.0</span></div>
+      <input type="range" id="vRot" min="1" max="10" step=".5" value="3" oninput="document.getElementById('vRotVal').textContent=parseFloat(this.value).toFixed(1)">
+    </div>
+    <div class="sens-row">
+      <div class="sens-top"><span class="sens-name">🔍 Tốc độ zoom</span><span class="sens-val" id="vZoomVal">5.0</span></div>
+      <input type="range" id="vZoom" min="1" max="15" step=".5" value="5" oninput="document.getElementById('vZoomVal').textContent=parseFloat(this.value).toFixed(1)">
+    </div>
+    <div class="sens-row">
+      <div class="sens-top"><span class="sens-name">↔️ Tốc độ pan</span><span class="sens-val" id="vPanVal">4.0</span></div>
+      <input type="range" id="vPan" min="1" max="12" step=".5" value="4" oninput="document.getElementById('vPanVal').textContent=parseFloat(this.value).toFixed(1)">
+    </div>
+  </div>
+</div>
+
+<script>
+/* ── AUTH ── */
+(function(){
+  if(sessionStorage.getItem('smarthome_auth')!=='1') window.location.replace('login.html');
+})();
+
+/* ── BACK / ESC ── */
+function goBack(){ window.location.href='digital_twin_3d.html'; }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape') goBack(); });
+
+/* ── TOGGLE PANEL ── */
+let panelOpen=true;
+function togglePanelFn(){
+  panelOpen=!panelOpen;
+  document.getElementById('panel').classList.toggle('hidden',!panelOpen);
+  document.getElementById('togglePanel').textContent=panelOpen?'PANEL ▶':'◀ PANEL';
+}
+
+/* ════════════════════════════════════════════
+   THREE.JS SCENE
+════════════════════════════════════════════ */
+const canvas3d=document.getElementById('threeCanvas');
+const wrap=document.getElementById('canvasWrap');
+
+const renderer = new THREE.WebGLRenderer({canvas:canvas3d, antialias:true, alpha:false});
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x05080f);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05080f, 0.018);
+
+// Cameras
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+camera.position.set(18, 22, 22);
+camera.lookAt(0,0,0);
+
+// Lights
+const ambLight = new THREE.AmbientLight(0x3a5070, 2.5);
+scene.add(ambLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(5, 10, 5);
+scene.add(dirLight);
+
+const sunLight = new THREE.DirectionalLight(0x4060a0, 0.6);
+sunLight.position.set(10,20,10);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024,1024);
+scene.add(sunLight);
+
+// Grid floor
+const gridHelper = new THREE.GridHelper(40, 40, 0x1a2540, 0x1a2540);
+scene.add(gridHelper);
+
+/* ── MATERIALS ── */
+const wallMat  = new THREE.MeshLambertMaterial({color:0x1e3a5f, transparent:true, opacity:0.95});
+const floorMat = new THREE.MeshLambertMaterial({color:0x152030});
+const roofMat  = new THREE.MeshLambertMaterial({color:0x0d1828, transparent:true, opacity:0.18, side:THREE.DoubleSide});
+
+const CLR_ON  = 0xffd740;
+const CLR_OFF = 0x1a2a40;
+
+
+/* ════════════════════════════════════════════
+   FLOOR PLAN v4
+   X: -12(trái)→+12(phải), Z: -10(trước)→+12(sau)
+   P1: x:-12→-2, z:-10→-1   P2: x:-12→-2, z:-1→+6
+   HL: x:-2→+2,  z:-10→+12  (thông suốt, không tường z=6)
+   P3: x:+2→+12, z:-10→-1   P4: x:+2→+12, z:-1→+6
+   Khu sau: z:+6→+12 (hai bên P1/P2, P3/P4 ngăn lại)
+   Cầu thang: NGOÀI trái, x:-12→-7, z:+6→+10, bậc hướng TRÁI
+   Cửa sân sau: tường trái x=-12, z:+8→+10
+════════════════════════════════════════════ */
+const WALL_H=4, WALL_T=0.2;
+
+function box(w,h,d,mat,x,y,z,sh=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);
+  if(sh){m.castShadow=true;m.receiveShadow=true;}
+  scene.add(m); return m;
+}
+
+// SÀN
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(24,22),floorMat);
+floor.rotation.x=-Math.PI/2; floor.position.set(0,0,1);
+floor.receiveShadow=true; scene.add(floor);
+
+// ══ TƯỜNG NGOÀI ══
+// Trước z=-10, chừa cửa chính x:-0.9→+0.9
+box(11.1,WALL_H,WALL_T,wallMat.clone(),-6.45,WALL_H/2,-10);
+box(11.1,WALL_H,WALL_T,wallMat.clone(), 6.45,WALL_H/2,-10);
+// Sau z=+12: chừa lỗ cửa sân sau x:-12→-9 (rộng 3m, KHÔNG có tường đoạn này)
+// Chỉ có tường từ x:-9→+12
+box(21,WALL_H,WALL_T,wallMat.clone(),  1.5,WALL_H/2,12); // x:-9→+12
+// Phải x=+12
+box(WALL_T,WALL_H,22,wallMat.clone(),12,WALL_H/2,1);
+// Trái x=-12: liên tục z:-10→+12 (không có lỗ)
+box(WALL_T,WALL_H,22,wallMat.clone(),-12,WALL_H/2,1);
+
+// ══ TƯỜNG TRONG ══
+// Tường ngang z=-1: 1 đoạn liền mỗi bên
+box(10,WALL_H,WALL_T,wallMat.clone(),-7,WALL_H/2,-1); // x:-12→-2
+box(10,WALL_H,WALL_T,wallMat.clone(), 7,WALL_H/2,-1); // x:+2→+12
+
+// Dọc x=-2: giữ cửa, gộp đoạn giữa thành 1
+box(WALL_T,WALL_H,3.6,wallMat.clone(),-2,WALL_H/2,-8.2); // z:-10→-6.4
+box(WALL_T,WALL_H,6.2,wallMat.clone(),-2,WALL_H/2,-1.5); // z:-4.6→+1.6
+box(WALL_T,WALL_H,2.6,wallMat.clone(),-2,WALL_H/2, 4.7); // z:+3.4→+6
+
+// Dọc x=+2: giữ cửa, gộp đoạn giữa thành 1
+box(WALL_T,WALL_H,3.6,wallMat.clone(), 2,WALL_H/2,-8.2); // z:-10→-6.4
+box(WALL_T,WALL_H,6.2,wallMat.clone(), 2,WALL_H/2,-1.5); // z:-4.6→+1.6
+box(WALL_T,WALL_H,2.6,wallMat.clone(), 2,WALL_H/2, 4.7); // z:+3.4→+6
+
+// z=+6: bịt kín cả trái lẫn phải
+box(10,WALL_H,WALL_T,wallMat.clone(),-7,WALL_H/2,6); // x:-12→-2
+box(10,WALL_H,WALL_T,wallMat.clone(), 7,WALL_H/2,6); // x:+2→+12
+
+// ══ CẦU THANG — x:-12→-7, z:+6→+10, bậc hướng ngang ══
+for(let s=0;s<6;s++){
+  box(0.7, 0.2*(s+1), 3.8,
+    new THREE.MeshLambertMaterial({color:0x1e3a60}),
+    -7.65-s*0.7, 0.1*(s+1), 8);
+}
+{const sf=new THREE.Mesh(new THREE.PlaneGeometry(5,4),
+  new THREE.MeshLambertMaterial({color:0x0e1820}));
+sf.rotation.x=-Math.PI/2; sf.position.set(-9.5,0.01,8); scene.add(sf);}
+
+// ══ TRẦN ══
+const roof=new THREE.Mesh(new THREE.PlaneGeometry(24,22),roofMat);
+roof.rotation.x=Math.PI/2; roof.position.set(0,WALL_H,1);
+scene.add(roof);
+
+// ══ ĐÈN ══
+const roomLights=[
+  new THREE.PointLight(0xffd740,0,16),
+  new THREE.PointLight(0xffd740,0,16),
+  new THREE.PointLight(0xffd740,0,16),
+  new THREE.PointLight(0xffd740,0,16),
+];
+const lightPositions=[[-7,3.5,-5.5],[-7,3.5,2.5],[7,3.5,-5.5],[7,3.5,2.5]];
+roomLights.forEach((l,i)=>{l.position.set(...lightPositions[i]);scene.add(l);});
+const hallLight=new THREE.PointLight(0x4488ff,0.7,20);
+hallLight.position.set(0,3.5,1); scene.add(hallLight); // sáng cả hành lang + khu sau
+
+const bulbGeo=new THREE.SphereGeometry(0.18,8,8);
+const bulbs=lightPositions.map(p=>{
+  const b=new THREE.Mesh(bulbGeo,new THREE.MeshBasicMaterial({color:0x222200}));
+  b.position.set(...p); scene.add(b); return b;
+});
+const wireMat2=new THREE.LineBasicMaterial({color:0x2a3a50});
+lightPositions.forEach(p=>{
+  const pts=[new THREE.Vector3(p[0],WALL_H,p[2]),new THREE.Vector3(p[0],p[1]+0.18,p[2])];
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wireMat2));
+});
+
+// ══ SÀN PHÒNG ══
+function roomFloor(cx,cz,w,d,name){
+  const mat=new THREE.MeshLambertMaterial({color:0x1a2a40,transparent:true,opacity:0.85});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w-0.3,d-0.3),mat);
+  mesh.rotation.x=-Math.PI/2; mesh.position.set(cx,0.02,cz);
+  mesh.receiveShadow=true; mesh.userData={room:name};
+  scene.add(mesh); return mesh;
+}
+const roomTiles=[
+  roomFloor(-7,-5.5,10,9,'room0'),
+  roomFloor(-7, 2.5,10,7,'room1'),
+  roomFloor( 7,-5.5,10,9,'room2'),
+  roomFloor( 7, 2.5,10,7,'room3'),
+];
+const hallFloor=roomFloor(0,1,4,22,'hall'); // hành lang thông suốt z:-10→+12
+hallFloor.material.color.set(0x0d1525); hallFloor.material.opacity=0.6;
+{const bf=new THREE.Mesh(new THREE.PlaneGeometry(24,6),
+  new THREE.MeshLambertMaterial({color:0x0a1018,transparent:true,opacity:0.9}));
+bf.rotation.x=-Math.PI/2; bf.position.set(0,0.01,9); scene.add(bf);}
+
+// ══ NHÃN ══
+function makeLabel(txt){
+  const c=document.createElement('canvas'); c.width=256;c.height=64;
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,256,64);
+  ctx.fillStyle='rgba(150,210,255,0.95)';
+  ctx.font='bold 28px monospace';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(txt,128,32);
+  return new THREE.CanvasTexture(c);
+}
+['Phòng 1','Phòng 2','Phòng 3','Phòng 4','Cầu thang'].forEach((lb,i)=>{
+  const p=[[-7,0.05,-5.5],[-7,0.05,2.5],[7,0.05,-5.5],[7,0.05,2.5],[-9.5,0.05,8]][i];
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(4.5,1.1),
+    new THREE.MeshBasicMaterial({map:makeLabel(lb),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2; m.position.set(...p); scene.add(m);
+});
+
+const doorMats=[
+  new THREE.MeshLambertMaterial({color:0x1e6040}), // cửa chính
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P1↔HL
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P2↔HL
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P3↔HL
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P4↔HL
+  new THREE.MeshLambertMaterial({color:0x50421a}), // cửa sân sau
+];
+
+// Tất cả cửa đều dùng cùng cách làm cửa chính:
+// Group đặt tại pivot (góc cửa), panel offset panelW/2 theo X
+// Khi mở: group.rotation.y = -PI/2
+const doorDefs=[
+  // Cửa chính: tường z=-10, pivot x=-0.9
+  {pivot:[-0.9, 0,-10], panelW:1.8, panelD:0.08},
+  // P1↔HL: tường x=-2, khe z:-6.4→-4.6, pivot tại z=-6.4
+  {pivot:[-2,   0,-6.4],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // P2↔HL: tường x=-2, khe z:+1.6→+3.4, pivot tại z=+1.6
+  {pivot:[-2,   0, 1.6],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // P3↔HL: tường x=+2, khe z:-6.4→-4.6, pivot tại z=-6.4
+  {pivot:[ 2,   0,-6.4],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // P4↔HL: tường x=+2, khe z:+1.6→+3.4, pivot tại z=+1.6
+  {pivot:[ 2,   0, 1.6],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // Cửa sân sau: tường z=+12, pivot x=-12
+  {pivot:[-12,  0, 12], panelW:3.0, panelD:0.08},
+];
+
+const doorGroups=doorDefs.map((dd,i)=>{
+  const g=new THREE.Group();
+  const panel=new THREE.Mesh(
+    // Cửa tường dọc (x cố định): panel rộng theo Z
+    // Cửa tường ngang (z cố định): panel rộng theo X
+    dd.rotatePanel
+      ? new THREE.BoxGeometry(0.08, 2.8, dd.panelW)
+      : new THREE.BoxGeometry(dd.panelW, 2.8, 0.08),
+    doorMats[i]
+  );
+  // Offset: cạnh gốc tại pivot, panel mở ra nửa chiều rộng
+  panel.position.set(
+    dd.rotatePanel ? 0 : dd.panelW/2,
+    1.4,
+    dd.rotatePanel ? dd.panelW/2 : 0
+  );
+  g.add(panel);
+  g.position.set(...dd.pivot);
+  scene.add(g);
+  return g;
+});
+const doorAngles =[0,0,0,0,0,0];
+const doorTargets=[0,0,0,0,0,0];
+
+// ══ CẢM BIẾN ══
+box(0.5,0.4,0.4,new THREE.MeshLambertMaterial({color:0x0055cc}),-10.5,1.5,11.8);
+box(0.4,0.4,0.4,new THREE.MeshLambertMaterial({color:0x004400}),   0, 0.5,9);
+box(0.3,0.6,0.3,new THREE.MeshLambertMaterial({color:0x222222}),   2, 0.5,9);
+box(0.2,0.9,0.2,new THREE.MeshLambertMaterial({color:0x440000}),   4, 0.5,9);
+[[-2,0.5,-5.5],[2,0.5,-5.5],[-2,0.5,2.5],[2,0.5,2.5]].forEach(p=>
+  box(0.2,0.5,0.2,new THREE.MeshLambertMaterial({color:0x770000}),...p));
+
+// CẢM BIẾN
+box(0.5,0.4,0.4,new THREE.MeshLambertMaterial({color:0x0055cc}),-10.5,1.5,11.8); // HC-SR04
+box(0.4,0.4,0.4,new THREE.MeshLambertMaterial({color:0x004400}),   0, 0.5,9); // Gas
+box(0.3,0.6,0.3,new THREE.MeshLambertMaterial({color:0x222222}),   2, 0.5,9); // Mic
+box(0.2,0.9,0.2,new THREE.MeshLambertMaterial({color:0x440000}),   4, 0.5,9); // Đèn CB
+[[-2,0.5,-5.5],[2,0.5,-5.5],[-2,0.5,2.5],[2,0.5,2.5]].forEach(p=>
+  box(0.2,0.5,0.2,new THREE.MeshLambertMaterial({color:0x770000}),...p)); // IR
+
+
+/* ── CẬP NHẬT PHÒNG TỪ ESP32 ── */
+const roomTilesList = roomTiles; // alias
+function updateRooms(rooms){
+  if(!rooms) return;
+  rooms.forEach((r,i)=>{
+    if(i>=4) return;
+    roomTiles[i].material.color.set(r.on ? 0x3a2e00 : 0x1a2a40);
+    roomLights[i].intensity = r.on ? 3.5 : 0;
+    bulbs[i].material.color.set(r.on ? 0xffd740 : 0x222200);
+    roomLights[i].color.set(0xffd740);
+  });
+}
+
+
+/* ── CAMERA CONTROLS ── */
+let camRot={x:.8,y:.6};
+let camZoom=32;
+let camPan={x:0,y:0};
+const camTarget=new THREE.Vector3(0,0,0);
+
+function applyCam(){
+  const r=camZoom;
+  camera.position.x=camTarget.x+camPan.x+r*Math.sin(camRot.y)*Math.cos(camRot.x);
+  camera.position.y=camTarget.y+r*Math.sin(camRot.x);
+  camera.position.z=camTarget.z+camPan.y+r*Math.cos(camRot.y)*Math.cos(camRot.x);
+  camera.lookAt(camTarget.x+camPan.x,camTarget.y,camTarget.z+camPan.y);
+  document.getElementById('rotX').textContent=Math.round(camRot.x*57.3)+'°';
+  document.getElementById('rotY').textContent=Math.round(camRot.y*57.3)+'°';
+  document.getElementById('zoomStat').textContent=(32/camZoom).toFixed(2)+'x';
+}
+applyCam();
+
+function onResize(){
+  const W=wrap.clientWidth,H=wrap.clientHeight;
+  renderer.setSize(W,H,false);
+  camera.aspect=W/H;camera.updateProjectionMatrix();
+}
+new ResizeObserver(onResize).observe(wrap);onResize();
+
+function animate(){requestAnimationFrame(animate);applyCam();renderer.render(scene,camera);}
+animate();
+
+/* ── ESP SYNC ── */
+const ESP_IP=localStorage.getItem('esp_ip')||'192.168.1.234';
+async function syncESP(){
+  try{
+    const d=await(await fetch('http://'+ESP_IP+'/state',{cache:'no-store',signal:AbortSignal.timeout(2000)})).json();
+    updateRooms(d.rooms);
+  }catch(e){}
+}
+syncESP();setInterval(syncESP,1500);
+
+/* ════════════════════════════════════════════
+   HAND TRACKING (từ Hand_control.html)
+════════════════════════════════════════════ */
+let cameraRunning=false,camInstance=null,handsInstance=null;
+let lastFrameTime=0,frameCount=0,fps=0;
+let prevHandCenter=null,prevPinchDist=null,lastGesture='',lastThumbAction=0,lightsOn=false;
+const DEADZONE=0.02;
+
+const videoEl=document.getElementById('camVideo');
+const overlayC=document.getElementById('camCanvas');
+const overlayCtx=overlayC.getContext('2d');
+
+function countFingers(lm){
+  let c=0;
+  [8,12,16,20].forEach((t,i)=>{if(lm[t].y<lm[[6,10,14,18][i]].y)c++;});
+  if(lm[4].x<lm[3].x)c++;
+  return c;
+}
+function isThumbUp(lm){return lm[4].y<lm[3].y&&lm[4].y<lm[2].y&&lm[8].y>lm[6].y&&lm[12].y>lm[10].y;}
+function isFist(lm){return lm[8].y>lm[6].y&&lm[12].y>lm[10].y&&lm[16].y>lm[14].y&&lm[20].y>lm[18].y;}
+function isPointing(lm){return lm[8].y<lm[6].y&&lm[12].y>lm[10].y&&lm[16].y>lm[14].y;}
+function isPeace(lm){return lm[8].y<lm[6].y&&lm[12].y<lm[10].y&&lm[16].y>lm[14].y&&lm[20].y>lm[18].y;}
+function isOpen(lm){return countFingers(lm)>=4;}
+function handCenter(lm){return{x:lm[9].x,y:lm[9].y};}
+function dist2D(a,b){return Math.hypot(a.x-b.x,a.y-b.y);}
+
+function setGesture(text,active){
+  if(text===lastGesture)return;
+  lastGesture=text;
+  const el=document.getElementById('gestureHUD');
+  el.textContent=text;
+  el.className=active?'active':'';
+}
+
+function drawSkeleton(lm,W,H){
+  const conn=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],
+    [0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],
+    [0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+  overlayCtx.strokeStyle='rgba(0,212,255,0.7)';overlayCtx.lineWidth=1.5;
+  conn.forEach(([a,b])=>{
+    overlayCtx.beginPath();
+    overlayCtx.moveTo((1-lm[a].x)*W,lm[a].y*H);
+    overlayCtx.lineTo((1-lm[b].x)*W,lm[b].y*H);
+    overlayCtx.stroke();
+  });
+  lm.forEach(p=>{
+    overlayCtx.beginPath();
+    overlayCtx.arc((1-p.x)*W,p.y*H,3,0,Math.PI*2);
+    overlayCtx.fillStyle='#60a5fa';overlayCtx.fill();
+  });
+  overlayCtx.beginPath();
+  overlayCtx.arc((1-lm[0].x)*W,lm[0].y*H,5,0,Math.PI*2);
+  overlayCtx.fillStyle='#22d3ee';overlayCtx.fill();
+}
+
+function onHandResults(results){
+  const now=performance.now();
+  frameCount++;
+  if(now-lastFrameTime>=1000){fps=frameCount;frameCount=0;lastFrameTime=now;}
+  document.getElementById('fpsStat').textContent=fps;
+
+  const W=overlayC.width=overlayC.offsetWidth;
+  const H=overlayC.height=overlayC.offsetHeight;
+  overlayCtx.clearRect(0,0,W,H);
+
+  const hands=results.multiHandLandmarks||[];
+  document.getElementById('handCount').textContent=hands.length;
+
+  if(!hands.length){
+    prevHandCenter=null;prevPinchDist=null;
+    setGesture('Không phát hiện tay',false);return;
+  }
+
+  const lm0=hands[0];
+  const sc=results.multiHandedness?.[0]?.score||0;
+  document.getElementById('confStat').textContent=Math.round(sc*100)+'%';
+  drawSkeleton(lm0,W,H);
+
+  const vRot=parseFloat(document.getElementById('vRot').value);
+  const vZoom=parseFloat(document.getElementById('vZoom').value);
+  const vPan=parseFloat(document.getElementById('vPan').value);
+
+  if(isPeace(lm0)){
+    setGesture('✌️ Reset góc nhìn',true);
+    camRot={x:.8,y:.6};camZoom=32;camPan={x:0,y:0};
+    prevHandCenter=null;prevPinchDist=null;
+
+  } else if(isThumbUp(lm0)){
+    setGesture('👍 Toggle tất cả đèn',true);
+    const t=Date.now();
+    if(t-lastThumbAction>2000){
+      lastThumbAction=t;lightsOn=!lightsOn;
+      const v=lightsOn?1:0;
+      for(let i=0;i<4;i++) fetch('http://'+ESP_IP+'/led?i='+i+'&v='+v).catch(()=>{});
+    }
+
+  } else if(isPointing(lm0)){
+    setGesture('☝️ Pan (trượt)',true);
+    const c=handCenter(lm0);
+    if(prevHandCenter){
+      const dx=c.x-prevHandCenter.x,dy=c.y-prevHandCenter.y;
+      if(Math.abs(dx)>DEADZONE||Math.abs(dy)>DEADZONE){
+        camPan.x-=dx*vPan*8;camPan.y-=dy*vPan*8;
+      }
+    }
+    prevHandCenter=handCenter(lm0);prevPinchDist=null;
+
+  } else if(isFist(lm0)&&hands.length>=2){
+    setGesture('✊✊ Zoom (2 tay)',true);
+    const c0=handCenter(hands[0]),c1=handCenter(hands[1]);
+    const d=dist2D(c0,c1);
+    if(prevPinchDist!==null) camZoom=Math.max(8,Math.min(80,camZoom+(prevPinchDist-d)*vZoom*30));
+    prevPinchDist=d;prevHandCenter=null;
+
+  } else if(isFist(lm0)){
+    setGesture('✊ Zoom (di lên/xuống)',true);
+    const c=handCenter(lm0);
+    if(prevHandCenter){
+      const dy=c.y-prevHandCenter.y;
+      camZoom=Math.max(8,Math.min(80,camZoom+dy*vZoom*25));
+    }
+    prevHandCenter=handCenter(lm0);prevPinchDist=null;
+
+  } else if(isOpen(lm0)){
+    setGesture('🖐 Xoay mô hình',true);
+    const c=handCenter(lm0);
+    if(prevHandCenter){
+      const dx=c.x-prevHandCenter.x,dy=c.y-prevHandCenter.y;
+      if(Math.abs(dx)>DEADZONE||Math.abs(dy)>DEADZONE){
+        camRot.y+=dx*vRot*3;
+        camRot.x=Math.max(-1.4,Math.min(1.4,camRot.x-dy*vRot*3));
+      }
+    }
+    prevHandCenter=handCenter(lm0);prevPinchDist=null;
+
+  } else {
+    setGesture('🤔 Không rõ cử chỉ',false);
+    prevHandCenter=null;prevPinchDist=null;
+  }
+}
+
+async function toggleCamera(){
+  const btn=document.getElementById('camBtn');
+  const status=document.getElementById('camStatus');
+  if(!cameraRunning){
+    status.textContent='Đang khởi động...';
+    btn.textContent='⏳ Đang bật...';btn.className='cam-btn pulsing';
+    handsInstance=new Hands({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`});
+    handsInstance.setOptions({maxNumHands:2,modelComplexity:1,minDetectionConfidence:.7,minTrackingConfidence:.5});
+    handsInstance.onResults(onHandResults);
+    camInstance=new Camera(videoEl,{onFrame:async()=>{await handsInstance.send({image:videoEl});},width:320,height:240});
+    await camInstance.start();
+    cameraRunning=true;
+    status.textContent='✅ Hand tracking đang chạy';
+    btn.textContent='⏹ Tắt Camera';btn.className='cam-btn stop';
+  } else {
+    if(camInstance) camInstance.stop();
+    cameraRunning=false;
+    status.textContent='Camera đã tắt';
+    btn.textContent='📷 Bật Camera & Hand Tracking';btn.className='cam-btn';
+    setGesture('Chưa phát hiện',false);
+    ['handCount','fpsStat','confStat'].forEach(id=>document.getElementById(id).textContent=id==='handCount'?'0':'--');
+    document.getElementById('confStat').textContent='--%';
+  }
+}
+
+/* ── Mouse fallback (khi không dùng hand) ── */
+let mouseDown=false,lastMouse={x:0,y:0};
+canvas3d.addEventListener('mousedown',e=>{mouseDown=true;lastMouse={x:e.clientX,y:e.clientY}});
+canvas3d.addEventListener('mouseup',()=>mouseDown=false);
+canvas3d.addEventListener('mousemove',e=>{
+  if(!mouseDown||cameraRunning)return;
+  const dx=(e.clientX-lastMouse.x)/200,dy=(e.clientY-lastMouse.y)/200;
+  camRot.y+=dx*2;camRot.x=Math.max(-1.4,Math.min(1.4,camRot.x-dy*2));
+  lastMouse={x:e.clientX,y:e.clientY};
+});
+canvas3d.addEventListener('wheel',e=>{
+  if(cameraRunning)return;
+  camZoom=Math.max(8,Math.min(80,camZoom+e.deltaY*.05));
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nhà Thông Minh · Digital Twin 3D</title>
+<style>
+:root {
+  --bg: #05080f;
+  --panel: #0a0f1e;
+  --border: rgba(255,255,255,0.07);
+  --blue: #3d7eff;
+  --cyan: #00d4ff;
+  --green: #00e676;
+  --red: #ff1744;
+  --amber: #ffab00;
+  --purple: #7c4dff;
+  --tx: #e8eeff;
+  --tx2: #4a5980;
+  --font: 'Segoe UI', system-ui, sans-serif;
+  --mono: 'SF Mono','Fira Code',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--tx)}
+ 
+/* ── LAYOUT ── */
+#app{display:grid;grid-template-columns:1fr 280px;grid-template-rows:52px 1fr;height:100vh;overflow:hidden;}
+ 
+/* ── TOPBAR ── */
+#topbar{
+  grid-column:1/-1;
+  background:rgba(5,8,15,0.95);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;gap:16px;padding:0 20px;
+  backdrop-filter:blur(20px);z-index:100;
+}
+.tb-logo{display:flex;align-items:center;gap:9px}
+.tb-mark{width:28px;height:28px;border-radius:7px;background:var(--blue);display:flex;align-items:center;justify-content:center;font-size:14px}
+.tb-name{font-size:.88rem;font-weight:700;letter-spacing:.04em}
+.tb-sub{font-size:.65rem;color:var(--tx2);letter-spacing:.1em;text-transform:uppercase;margin-left:2px}
+.tb-clock{
+  margin-left:auto;display:flex;align-items:baseline;gap:5px;
+  background:#0d1225;border:1px solid var(--border);
+  border-radius:9px;padding:5px 14px;
+}
+.clock-hm{font-size:1.15rem;font-weight:300;font-family:var(--mono);letter-spacing:.1em}
+.clock-s{font-size:.8rem;color:var(--tx2);font-family:var(--mono)}
+.clock-colon{animation:blink 1s step-end infinite;color:var(--tx2)}
+.tb-date{font-size:.62rem;color:var(--tx2);letter-spacing:.08em;margin-left:10px}
+.tb-conn{display:flex;align-items:center;gap:7px;font-size:.7rem;color:var(--tx2)}
+.conn-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex-shrink:0}
+.conn-dot.err{background:var(--red);box-shadow:0 0 8px var(--red)}
+.ip-wrap{display:flex;align-items:center;gap:5px;background:#0d1225;border:1px solid var(--border);border-radius:7px;padding:4px 10px}
+.ip-wrap input{background:none;border:none;outline:none;color:var(--cyan);font-family:var(--mono);font-size:.72rem;width:115px}
+ 
+/* ── 3D CANVAS ── */
+#canvas-wrap{position:relative;overflow:hidden;background:var(--bg);width:100%;height:100%;min-height:0;}
+#three-canvas{display:block;width:100% !important;height:100% !important;}
+ 
+/* ── GAS OVERLAY ── */
+#gas-overlay{
+  position:absolute;inset:0;pointer-events:none;
+  background:rgba(255,23,68,0);
+  transition:background .3s;z-index:10;
+  display:flex;align-items:center;justify-content:center;
+}
+#gas-overlay.active{background:rgba(255,23,68,0.18);animation:gas-pulse .5s ease-in-out infinite alternate}
+#gas-label{
+  font-size:1.8rem;font-weight:900;letter-spacing:.2em;
+  color:rgba(255,23,68,0);text-shadow:0 0 30px rgba(255,23,68,0);
+  transition:all .3s;text-transform:uppercase;
+}
+#gas-overlay.active #gas-label{color:rgba(255,23,68,.9);text-shadow:0 0 30px rgba(255,23,68,.8)}
+ 
+/* ── CONTROLS HUD ── */
+#hud{
+  position:absolute;bottom:16px;left:16px;
+  display:flex;gap:8px;align-items:center;
+}
+.hud-btn{
+  padding:6px 13px;border-radius:7px;font-size:.68rem;font-weight:700;
+  cursor:pointer;border:1px solid var(--border);
+  background:rgba(13,18,37,.85);color:var(--tx2);
+  letter-spacing:.06em;transition:all .15s;
+  backdrop-filter:blur(10px);
+}
+.hud-btn:hover{border-color:var(--cyan);color:var(--cyan)}
+.hud-btn.active{border-color:var(--cyan);color:var(--cyan);background:rgba(0,212,255,.08)}
+ 
+/* ── LEGEND ── */
+#legend{
+  position:absolute;top:12px;left:12px;
+  display:flex;flex-direction:column;gap:5px;
+}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:.62rem;color:var(--tx2)}
+.leg-dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+ 
+/* ── SIDE PANEL ── */
+#panel{
+  background:var(--panel);
+  border-left:1px solid var(--border);
+  overflow-y:auto;
+  display:flex;flex-direction:column;
+}
+.panel-sec{padding:14px 16px 10px;border-bottom:1px solid var(--border)}
+.sec-title{
+  font-size:.58rem;font-weight:700;letter-spacing:.18em;
+  text-transform:uppercase;color:var(--tx2);margin-bottom:10px;
+}
+ 
+/* stat mini cards */
+.stat-row{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat-mini{
+  background:#0d1225;border:1px solid var(--border);border-radius:9px;
+  padding:10px 10px 8px;position:relative;overflow:hidden;
+}
+.stat-mini::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:transparent}
+.stat-mini.s-blue::before{background:var(--blue)}
+.stat-mini.s-green::before{background:var(--green)}
+.stat-mini.s-red::before{background:var(--red)}
+.stat-mini.s-amber::before{background:var(--amber)}
+.stat-mini-icon{font-size:18px;display:block;margin-bottom:5px}
+.stat-mini-val{font-size:1.2rem;font-weight:300;font-family:var(--mono);line-height:1}
+.stat-mini-lbl{font-size:.58rem;color:var(--tx2);margin-top:3px;letter-spacing:.08em;text-transform:uppercase}
+ 
+/* alert items */
+.alert-item{
+  display:flex;align-items:center;gap:8px;padding:9px 12px;
+  border-radius:8px;background:#0d1225;border:1px solid var(--border);
+  font-size:.75rem;color:var(--tx2);margin-bottom:6px;transition:all .2s;
+}
+.alert-item.fire{border-color:rgba(255,23,68,.45);background:rgba(255,23,68,.08);color:#ff8a9a;animation:blink-item .55s infinite}
+.alert-item.warn{border-color:rgba(255,171,0,.4);background:rgba(255,171,0,.08);color:#ffd54f;animation:blink-item .9s infinite}
+.a-icon{font-size:14px;flex-shrink:0}
+.a-btn{margin-left:auto;padding:3px 9px;border-radius:5px;border:1px solid currentColor;background:transparent;color:inherit;font-size:.62rem;font-weight:700;cursor:pointer}
+ 
+/* room list */
+.room-list{display:flex;flex-direction:column;gap:5px}
+.room-item{
+  display:flex;align-items:center;gap:10px;padding:9px 12px;
+  background:#0d1225;border:1px solid var(--border);
+  border-radius:8px;transition:all .2s;cursor:pointer;
+}
+.room-item.on{border-color:rgba(61,126,255,.4);background:rgba(61,126,255,.07)}
+.room-item:hover{background:#121c36}
+.room-dot{width:8px;height:8px;border-radius:50%;background:var(--tx2);flex-shrink:0;transition:all .2s}
+.room-item.on .room-dot{background:var(--green);box-shadow:0 0 6px var(--green)}
+.room-name{font-size:.78rem;font-weight:500}
+.room-item.on .room-name{color:var(--tx)}
+.room-ir{font-size:.62rem;color:var(--tx2);margin-left:auto}
+.room-btns{display:flex;gap:4px;margin-left:6px}
+.rbtn{padding:3px 8px;border-radius:5px;font-size:.6rem;font-weight:700;cursor:pointer;border:1px solid}
+.rbtn-on{background:rgba(61,126,255,.15);color:var(--blue);border-color:rgba(61,126,255,.3)}
+.rbtn-off{background:rgba(255,23,68,.1);color:#f87171;border-color:rgba(255,23,68,.25)}
+.rbtn:hover{opacity:.7}
+ 
+/* door items */
+.door-list{display:flex;flex-direction:column;gap:5px}
+.door-item{
+  display:flex;align-items:center;gap:9px;padding:9px 12px;
+  background:#0d1225;border:1px solid var(--border);border-radius:8px;transition:all .2s;
+}
+.door-item.open{border-color:rgba(0,230,118,.4);background:rgba(0,230,118,.06)}
+.door-st{font-size:.72rem;font-weight:600;color:var(--tx2)}
+.door-item.open .door-st{color:var(--green)}
+.door-name-lbl{font-size:.75rem}
+.door-acts{display:flex;gap:4px;margin-left:auto}
+.dbtn{padding:3px 8px;border-radius:5px;font-size:.6rem;font-weight:700;cursor:pointer;border:1px solid}
+.dbtn-mo{background:rgba(0,230,118,.12);color:var(--green);border-color:rgba(0,230,118,.3)}
+.dbtn-dong{background:rgba(255,23,68,.1);color:#f87171;border-color:rgba(255,23,68,.25)}
+ 
+/* auto toggle */
+.auto-row{
+  display:flex;align-items:center;gap:10px;padding:10px 12px;
+  background:#0d1225;border:1px solid var(--border);border-radius:8px;
+  cursor:pointer;transition:all .2s;margin-bottom:6px;
+}
+.auto-row.on{border-color:rgba(61,126,255,.35);background:rgba(61,126,255,.07)}
+.auto-row .at{font-size:.78rem;font-weight:600}
+.auto-row.on .at{color:var(--blue)}
+.auto-row .as{font-size:.6rem;color:var(--tx2);margin-top:1px}
+.auto-pill{margin-left:auto;padding:2px 8px;border-radius:10px;font-size:.6rem;font-weight:700;background:#1a2236;color:var(--tx2);border:1px solid var(--border)}
+.auto-pill.on{background:rgba(61,126,255,.2);color:var(--blue);border-color:rgba(61,126,255,.35)}
+ 
+/* sonar */
+.sonar-row{display:flex;align-items:flex-end;gap:10px;margin-bottom:8px}
+.sonar-num{font-size:2rem;font-weight:200;font-family:var(--mono);color:var(--cyan);line-height:1}
+.sonar-unit{font-size:.72rem;color:var(--tx2);margin-bottom:3px}
+.sonar-info{font-size:.68rem;color:var(--tx2)}
+ 
+/* chart mini */
+.chart-mini{height:60px;position:relative}
+ 
+/* panel footer */
+.panel-footer{margin-top:auto;padding:12px 16px;border-top:1px solid var(--border)}
+.btn-all-off{
+  width:100%;padding:8px;border-radius:8px;
+  background:rgba(255,23,68,.1);color:var(--red);
+  border:1px solid rgba(255,23,68,.3);font-size:.72rem;font-weight:700;
+  cursor:pointer;letter-spacing:.05em;transition:all .2s;margin-bottom:6px;
+}
+.btn-all-off:hover{background:rgba(255,23,68,.2)}
+.btn-all-on{
+  width:100%;padding:8px;border-radius:8px;
+  background:rgba(61,126,255,.12);color:var(--blue);
+  border:1px solid rgba(61,126,255,.3);font-size:.72rem;font-weight:700;
+  cursor:pointer;letter-spacing:.05em;transition:all .2s;
+}
+.btn-all-on:hover{background:rgba(61,126,255,.22)}
+ 
+/* ── ANIMS ── */
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.2}}
+@keyframes blink-item{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes gas-pulse{from{opacity:.8}to{opacity:1}}
+</style>
+</head>
+<body>
+<div id="app">
+ 
+<!-- TOPBAR -->
+<header id="topbar">
+  <div class="tb-logo">
+    <div class="tb-mark">🏠</div>
+    <div>
+      <div class="tb-name">Nhà Thông Minh</div>
+      <div class="tb-sub">Digital Twin · 3D View</div>
+    </div>
+  </div>
+ 
+  <div class="tb-clock">
+    <div class="clock-hm">
+      <span id="ckH">00</span><span class="clock-colon">:</span><span id="ckM">00</span>
+    </div>
+    <div class="clock-s" id="ckS">00</div>
+  </div>
+  <div class="tb-date" id="ckDate"></div>
+ 
+<div style="display:flex;gap:3px;background:#0d1225;border:1px solid var(--border);border-radius:9px;padding:3px">
+    <a href="control_FIXED.html"
+       style="padding:5px 13px;border-radius:6px;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-decoration:none;color:var(--tx2);transition:all .2s"
+       onmouseover="this.style.color='#e2e8f0';this.style.background='rgba(255,255,255,0.05)'"
+       onmouseout="this.style.color='';this.style.background=''">⚡ Điều khiển</a>
+    <a href="monitor_ai.html"
+       style="padding:5px 13px;border-radius:6px;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-decoration:none;color:var(--tx2);transition:all .2s"
+       onmouseover="this.style.color='#e2e8f0';this.style.background='rgba(255,255,255,0.05)'"
+       onmouseout="this.style.color='';this.style.background=''">📊 Giám sát</a>
+    <a href="digital_twin_3d.html"
+       style="padding:5px 13px;border-radius:6px;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-decoration:none;background:linear-gradient(135deg,#3b82f6,#22d3ee);color:#fff;box-shadow:0 2px 10px rgba(59,130,246,.3)">🏠 Digital Twin</a>
+    <a href="members.html"
+       style="padding:5px 13px;border-radius:6px;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-decoration:none;color:var(--tx2);transition:all .2s"
+       onmouseover="this.style.color='#e2e8f0';this.style.background='rgba(255,255,255,0.05)'"
+       onmouseout="this.style.color='';this.style.background=''">👑 Thành viên</a>
+</div>
+  <button onclick="doLogout()" style="background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:#f87171;border-radius:7px;padding:5px 12px;cursor:pointer;font-size:.65rem;font-weight:700;letter-spacing:.05em;white-space:nowrap">🚪 Xuất</button>
+  <div class="ip-wrap">
+    🔌<input id="ipInput" value="192.168.1.100" placeholder="IP ESP32" onchange="onIpChange()">
+  </div>
+  <div class="tb-conn">
+    <div class="conn-dot" id="connDot"></div>
+    <span id="connLbl">ONLINE</span>
+  </div>
+</header>
+ 
+<!-- 3D CANVAS -->
+<div id="canvas-wrap">
+  <canvas id="three-canvas"></canvas>
+ 
+  <!-- Gas overlay -->
+  <div id="gas-overlay"><div id="gas-label">⚠ KHÍ GAS ⚠</div></div>
+ 
+  <!-- Legend -->
+  <div id="legend">
+    <div class="leg-item"><div class="leg-dot" style="background:#ffd740"></div>Đèn bật</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#1a2a4a"></div>Đèn tắt</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#00e676"></div>Cửa mở</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#ff1744"></div>Cảnh báo Gas</div>
+  </div>
+ 
+  <!-- Controls HUD -->
+  <div id="hud">
+    <button class="hud-btn active" id="btnPerspective" onclick="setCam('perspective')">Perspective</button>
+    <button class="hud-btn" id="btnTop" onclick="setCam('top')">Top-down</button>
+    <button class="hud-btn" id="btnFront" onclick="setCam('front')">Mặt trước</button>
+    <button class="hud-btn" onclick="resetCam()">↺ Reset</button>
+  </div>
+</div>
+ 
+<!-- SIDE PANEL -->
+<div id="panel">
+ 
+  <!-- STATS -->
+  <div class="panel-sec">
+    <div class="sec-title">Tổng quan</div>
+    <div class="stat-row">
+      <div class="stat-mini" id="scDen">
+        <span class="stat-mini-icon">💡</span>
+        <div class="stat-mini-val" id="scDenV">0</div>
+        <div class="stat-mini-lbl">Đèn bật</div>
+      </div>
+      <div class="stat-mini" id="scDist">
+        <span class="stat-mini-icon">📡</span>
+        <div class="stat-mini-val" id="scDistV">--</div>
+        <div class="stat-mini-lbl">cm · Cửa sau</div>
+      </div>
+      <div class="stat-mini" id="scGas">
+        <span class="stat-mini-icon">💨</span>
+        <div class="stat-mini-val" id="scGasV">OK</div>
+        <div class="stat-mini-lbl">Khí Gas</div>
+      </div>
+      <div class="stat-mini" id="scSnd">
+        <span class="stat-mini-icon">🎙</span>
+        <div class="stat-mini-val" id="scSndV">OK</div>
+        <div class="stat-mini-lbl">Âm Thanh</div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- ALERTS -->
+  <div class="panel-sec">
+    <div class="sec-title">Cảnh báo</div>
+    <div class="alert-item" id="gasAlert"><span class="a-icon">✅</span><span>Gas: Bình thường</span></div>
+    <div class="alert-item" id="sndAlert"><span class="a-icon">✅</span><span>Âm thanh: Bình thường</span></div>
+    <div class="auto-row" id="autoRow" onclick="toggleAuto()">
+      <div>
+        <div class="at">Tự động IR</div>
+        <div class="as">Cảm biến chuyển động</div>
+      </div>
+      <div class="auto-pill" id="autoPill">TẮT</div>
+    </div>
+  </div>
+ 
+  <!-- SONAR -->
+  <div class="panel-sec">
+    <div class="sec-title">HC-SR04 · Cửa sau</div>
+    <div class="sonar-row">
+      <div>
+        <div class="sonar-num" id="sonarNum">--</div>
+        <div class="sonar-unit">cm</div>
+      </div>
+      <div>
+        <div class="sonar-info" id="sonarSt">Đang đo...</div>
+        <div class="sonar-info">Lượt qua: <b id="sonarCnt" style="color:var(--cyan)">0</b></div>
+      </div>
+    </div>
+    <div class="chart-mini"><canvas id="miniChart"></canvas></div>
+  </div>
+ 
+  <!-- ROOMS -->
+  <div class="panel-sec">
+    <div class="sec-title">Phòng · Click 3D để chọn</div>
+    <div class="room-list" id="roomList"></div>
+  </div>
+ 
+  <!-- DOORS -->
+  <div class="panel-sec">
+    <div class="sec-title">Cửa</div>
+    <div class="door-list">
+      <div class="door-item" id="dChinh">
+        <span>🚪</span>
+        <div class="door-name-lbl">Cửa chính</div>
+        <div class="door-st">Sẵn sàng</div>
+        <div class="door-acts">
+          <button class="dbtn dbtn-mo" onclick="moCuaChinh()">Mở</button>
+          <button class="dbtn dbtn-dong" onclick="dongCuaChinh()">Đóng</button>
+        </div>
+      </div>
+      <div class="door-item" id="dSau">
+        <span>🚪</span>
+        <div class="door-name-lbl">Cửa sân sau</div>
+        <div class="door-st" id="stSau">Đóng</div>
+        <div class="door-acts">
+          <button class="dbtn dbtn-mo" onclick="moPhong(0)">Mở</button>
+          <button class="dbtn dbtn-dong" onclick="dongPhong(0)">Đóng</button>
+        </div>
+      </div>
+      <div class="door-item" id="dEsp">
+        <span>🚪</span>
+        <div class="door-name-lbl">Cửa ESP</div>
+        <div class="door-st" id="stEsp">Đóng</div>
+        <div class="door-acts">
+          <button class="dbtn dbtn-mo" onclick="moPhong(1)">Mở</button>
+          <button class="dbtn dbtn-dong" onclick="dongPhong(1)">Đóng</button>
+        </div>
+      </div>
+      <div class="door-item" id="dUno">
+        <span>🚪</span>
+        <div class="door-name-lbl">Cửa UNO</div>
+        <div class="door-st" id="stUno">Đóng</div>
+        <div class="door-acts">
+          <button class="dbtn dbtn-mo" onclick="moPhong(2)">Mở</button>
+          <button class="dbtn dbtn-dong" onclick="dongPhong(2)">Đóng</button>
+        </div>
+      </div>
+    </div>
+  </div>
+ 
+  <!-- FOOTER -->
+  <div class="panel-footer">
+    <button class="btn-all-on" onclick="allLed(1)">💡 Bật tất cả đèn</button>
+    <button class="btn-all-off" onclick="allLed(0)">🌑 Tắt tất cả đèn</button>
+    <button class="btn-all-on" style="margin-top:8px;background:rgba(0,212,255,.08);color:#00d4ff;border-color:rgba(0,212,255,.3);" onclick="window.location.href='hand_3d.html'">✋ Hand Control · Fullscreen</button>
+  </div>
+ 
+</div><!-- /panel -->
+</div><!-- /app -->
+ 
+<!-- Three.js + Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+ 
+<script>
+/* ════════════════════════════════════════════
+   AUTH GUARD — chạy đầu tiên, chặn nếu chưa login
+════════════════════════════════════════════ */
+(function(){
+  const ok = sessionStorage.getItem('smarthome_auth') === '1';
+  if(!ok){ window.location.replace('login.html'); }
+})();
+ 
+function doLogout(){
+  sessionStorage.clear();
+  window.location.replace('login.html');
+}
+ 
+/* ════════════════════════════════════════════
+   CLOCK
+════════════════════════════════════════════ */
+const D=['CN','T2','T3','T4','T5','T6','T7'];
+const M=['T1','T2','T3','T4','T5','T6','T7','T8','T9','T10','T11','T12'];
+function p2(n){return String(n).padStart(2,'0')}
+function tickClock(){
+  const n=new Date();
+  document.getElementById('ckH').textContent=p2(n.getHours());
+  document.getElementById('ckM').textContent=p2(n.getMinutes());
+  document.getElementById('ckS').textContent=p2(n.getSeconds());
+  document.getElementById('ckDate').textContent=D[n.getDay()]+' '+n.getDate()+'/'+M[n.getMonth()]+'/'+n.getFullYear();
+}
+tickClock(); setInterval(tickClock,1000);
+ 
+/* ════════════════════════════════════════════
+   API CONFIG
+════════════════════════════════════════════ */
+let ESP_IP = localStorage.getItem('esp_ip')||'192.168.1.100';
+document.getElementById('ipInput').value = ESP_IP;
+function apiUrl(p){return 'http://'+ESP_IP+p}
+function onIpChange(){ESP_IP=document.getElementById('ipInput').value.trim();localStorage.setItem('esp_ip',ESP_IP)}
+ 
+/* ════════════════════════════════════════════
+   THREE.JS — SCENE SETUP
+════════════════════════════════════════════ */
+const canvas = document.getElementById('three-canvas');
+const wrap   = document.getElementById('canvas-wrap');
+ 
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:false});
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setClearColor(0x05080f);
+ 
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x05080f, 0.018);
+ 
+// Cameras
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+camera.position.set(18, 22, 22);
+camera.lookAt(0,0,0);
+ 
+// Lights
+const ambLight = new THREE.AmbientLight(0x3a5070, 2.5);
+scene.add(ambLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+dirLight.position.set(5, 10, 5);
+scene.add(dirLight);
+ 
+const sunLight = new THREE.DirectionalLight(0x4060a0, 0.6);
+sunLight.position.set(10,20,10);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024,1024);
+scene.add(sunLight);
+ 
+// Grid floor
+const gridHelper = new THREE.GridHelper(40, 40, 0x1a2540, 0x1a2540);
+scene.add(gridHelper);
+ 
+/* ── MATERIALS ── */
+const wallMat  = new THREE.MeshLambertMaterial({color:0x1e3a5f, transparent:true, opacity:0.95});
+const floorMat = new THREE.MeshLambertMaterial({color:0x152030});
+const roofMat  = new THREE.MeshLambertMaterial({color:0x0d1828, transparent:true, opacity:0.18, side:THREE.DoubleSide});
+ 
+const CLR_ON  = 0xffd740;
+const CLR_OFF = 0x1a2a40;
+ 
+ 
+/* ════════════════════════════════════════════
+   FLOOR PLAN v4
+   X: -12(trái)→+12(phải), Z: -10(trước)→+12(sau)
+   P1: x:-12→-2, z:-10→-1   P2: x:-12→-2, z:-1→+6
+   HL: x:-2→+2,  z:-10→+12  (thông suốt, không tường z=6)
+   P3: x:+2→+12, z:-10→-1   P4: x:+2→+12, z:-1→+6
+   Khu sau: z:+6→+12 (hai bên P1/P2, P3/P4 ngăn lại)
+   Cầu thang: NGOÀI trái, x:-12→-7, z:+6→+10, bậc hướng TRÁI
+   Cửa sân sau: tường trái x=-12, z:+8→+10
+════════════════════════════════════════════ */
+const WALL_H=4, WALL_T=0.2;
+ 
+function box(w,h,d,mat,x,y,z,sh=true){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);
+  if(sh){m.castShadow=true;m.receiveShadow=true;}
+  scene.add(m); return m;
+}
+ 
+// SÀN
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(24,22),floorMat);
+floor.rotation.x=-Math.PI/2; floor.position.set(0,0,1);
+floor.receiveShadow=true; scene.add(floor);
+ 
+// ══ TƯỜNG NGOÀI ══
+// Trước z=-10, chừa cửa chính x:-0.9→+0.9
+box(11.1,WALL_H,WALL_T,wallMat.clone(),-6.45,WALL_H/2,-10);
+box(11.1,WALL_H,WALL_T,wallMat.clone(), 6.45,WALL_H/2,-10);
+// Sau z=+12: chừa lỗ cửa sân sau x:-12→-9 (TRỐNG)
+box(21,WALL_H,WALL_T,wallMat.clone(),  1.5,WALL_H/2,12); // x:-9→+12
+// Phải x=+12
+box(WALL_T,WALL_H,22,wallMat.clone(),12,WALL_H/2,1);
+// Trái x=-12: liên tục z:-10→+12 (không có lỗ)
+box(WALL_T,WALL_H,22,wallMat.clone(),-12,WALL_H/2,1);
+ 
+// ══ TƯỜNG TRONG ══
+// ── Tường ngang z=-1: 1 đoạn liền mỗi bên ──
+box(10,WALL_H,WALL_T,wallMat.clone(),-7,WALL_H/2,-1); // x:-12→-2
+box(10,WALL_H,WALL_T,wallMat.clone(), 7,WALL_H/2,-1); // x:+2→+12
+ 
+// ── Tường dọc x=-2: giữ cửa, chỉ gộp đoạn giữa thành 1 ──
+box(WALL_T,WALL_H,3.6,wallMat.clone(),-2,WALL_H/2,-8.2); // z:-10→-6.4
+// [cửa P1↔HL: z:-6.4→-4.6]
+box(WALL_T,WALL_H,6.2,wallMat.clone(),-2,WALL_H/2,-1.5); // z:-4.6→+1.6 (1 đoạn liền qua z=-1)
+// [cửa P2↔HL: z:+1.6→+3.4]
+box(WALL_T,WALL_H,2.6,wallMat.clone(),-2,WALL_H/2, 4.7); // z:+3.4→+6
+ 
+// ── Tường dọc x=+2: giữ cửa, chỉ gộp đoạn giữa thành 1 ──
+box(WALL_T,WALL_H,3.6,wallMat.clone(), 2,WALL_H/2,-8.2); // z:-10→-6.4
+// [cửa P3↔HL: z:-6.4→-4.6]
+box(WALL_T,WALL_H,6.2,wallMat.clone(), 2,WALL_H/2,-1.5); // z:-4.6→+1.6 (1 đoạn liền qua z=-1)
+// [cửa P4↔HL: z:+1.6→+3.4]
+box(WALL_T,WALL_H,2.6,wallMat.clone(), 2,WALL_H/2, 4.7); // z:+3.4→+6
+ 
+// Ngăn khu sau: z=+6 bịt kín cả trái lẫn phải
+box(10,WALL_H,WALL_T,wallMat.clone(),-7,WALL_H/2,6);   // x:-12→-2 BỊT KÍN P2
+box(10,WALL_H,WALL_T,wallMat.clone(), 7,WALL_H/2,6);   // x:+2→+12
+ 
+// ══ CẦU THANG — x:-12→-7, z:+6→+10, bậc hướng ngang ══
+for(let s=0;s<6;s++){
+  box(0.7, 0.2*(s+1), 3.8,
+    new THREE.MeshLambertMaterial({color:0x1e3a60}),
+    -7.65-s*0.7, 0.1*(s+1), 8);
+}
+{const sf=new THREE.Mesh(new THREE.PlaneGeometry(5,4),
+  new THREE.MeshLambertMaterial({color:0x0e1820}));
+sf.rotation.x=-Math.PI/2; sf.position.set(-9.5,0.01,8); scene.add(sf);}
+ 
+// ══ TRẦN ══
+const roof=new THREE.Mesh(new THREE.PlaneGeometry(24,22),roofMat);
+roof.rotation.x=Math.PI/2; roof.position.set(0,WALL_H,1);
+scene.add(roof);
+ 
+// ══ ĐÈN ══
+const roomLights=[
+  new THREE.PointLight(0xffd740,0,16),
+  new THREE.PointLight(0xffd740,0,16),
+  new THREE.PointLight(0xffd740,0,16),
+  new THREE.PointLight(0xffd740,0,16),
+];
+const lightPositions=[[-7,3.5,-5.5],[-7,3.5,2.5],[7,3.5,-5.5],[7,3.5,2.5]];
+roomLights.forEach((l,i)=>{l.position.set(...lightPositions[i]);scene.add(l);});
+const hallLight=new THREE.PointLight(0x4488ff,0.7,20);
+hallLight.position.set(0,3.5,1); scene.add(hallLight); // sáng cả hành lang + khu sau
+ 
+const bulbGeo=new THREE.SphereGeometry(0.18,8,8);
+const bulbs=lightPositions.map(p=>{
+  const b=new THREE.Mesh(bulbGeo,new THREE.MeshBasicMaterial({color:0x222200}));
+  b.position.set(...p); scene.add(b); return b;
+});
+const wireMat2=new THREE.LineBasicMaterial({color:0x2a3a50});
+lightPositions.forEach(p=>{
+  const pts=[new THREE.Vector3(p[0],WALL_H,p[2]),new THREE.Vector3(p[0],p[1]+0.18,p[2])];
+  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),wireMat2));
+});
+ 
+// ══ SÀN PHÒNG ══
+function roomFloor(cx,cz,w,d,name){
+  const mat=new THREE.MeshLambertMaterial({color:0x1a2a40,transparent:true,opacity:0.85});
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w-0.3,d-0.3),mat);
+  mesh.rotation.x=-Math.PI/2; mesh.position.set(cx,0.02,cz);
+  mesh.receiveShadow=true; mesh.userData={room:name};
+  scene.add(mesh); return mesh;
+}
+const roomTiles=[
+  roomFloor(-7,-5.5,10,9,'room0'),
+  roomFloor(-7, 2.5,10,7,'room1'),
+  roomFloor( 7,-5.5,10,9,'room2'),
+  roomFloor( 7, 2.5,10,7,'room3'),
+];
+const hallFloor=roomFloor(0,1,4,22,'hall'); // hành lang thông suốt z:-10→+12
+hallFloor.material.color.set(0x0d1525); hallFloor.material.opacity=0.6;
+{const bf=new THREE.Mesh(new THREE.PlaneGeometry(24,6),
+  new THREE.MeshLambertMaterial({color:0x0a1018,transparent:true,opacity:0.9}));
+bf.rotation.x=-Math.PI/2; bf.position.set(0,0.01,9); scene.add(bf);}
+ 
+// ══ NHÃN ══
+function makeLabel(txt){
+  const c=document.createElement('canvas'); c.width=256;c.height=64;
+  const ctx=c.getContext('2d');
+  ctx.clearRect(0,0,256,64);
+  ctx.fillStyle='rgba(150,210,255,0.95)';
+  ctx.font='bold 28px monospace';
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText(txt,128,32);
+  return new THREE.CanvasTexture(c);
+}
+['Phòng 1','Phòng 2','Phòng 3','Phòng 4','Cầu thang'].forEach((lb,i)=>{
+  const p=[[-7,0.05,-5.5],[-7,0.05,2.5],[7,0.05,-5.5],[7,0.05,2.5],[-9.5,0.05,8]][i];
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(4.5,1.1),
+    new THREE.MeshBasicMaterial({map:makeLabel(lb),transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  m.rotation.x=-Math.PI/2; m.position.set(...p); scene.add(m);
+});
+ 
+const doorMats=[
+  new THREE.MeshLambertMaterial({color:0x1e6040}), // cửa chính
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P1↔HL
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P2↔HL
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P3↔HL
+  new THREE.MeshLambertMaterial({color:0x1e4565}), // P4↔HL
+  new THREE.MeshLambertMaterial({color:0x50421a}), // cửa sân sau
+];
+ 
+// Tất cả cửa đều dùng cùng cách làm cửa chính:
+// Group đặt tại pivot (góc cửa), panel offset panelW/2 theo X
+// Khi mở: group.rotation.y = -PI/2
+const doorDefs=[
+  // Cửa chính: tường z=-10, pivot x=-0.9
+  {pivot:[-0.9, 0,-10], panelW:1.8, panelD:0.08},
+  // P1↔HL: tường x=-2, khe z:-6.4→-4.6, pivot tại z=-6.4
+  {pivot:[-2,   0,-6.4],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // P2↔HL: tường x=-2, khe z:+1.6→+3.4, pivot tại z=+1.6
+  {pivot:[-2,   0, 1.6],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // P3↔HL: tường x=+2, khe z:-6.4→-4.6, pivot tại z=-6.4
+  {pivot:[ 2,   0,-6.4],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // P4↔HL: tường x=+2, khe z:+1.6→+3.4, pivot tại z=+1.6
+  {pivot:[ 2,   0, 1.6],panelW:1.8, panelD:0.08, rotatePanel:true},
+  // Cửa sân sau: tường z=+12, pivot x=-12
+  {pivot:[-12,  0, 12], panelW:3.0, panelD:0.08},
+];
+ 
+const doorGroups=doorDefs.map((dd,i)=>{
+  const g=new THREE.Group();
+  const panel=new THREE.Mesh(
+    // Cửa tường dọc (x cố định): panel rộng theo Z
+    // Cửa tường ngang (z cố định): panel rộng theo X
+    dd.rotatePanel
+      ? new THREE.BoxGeometry(0.08, 2.8, dd.panelW)
+      : new THREE.BoxGeometry(dd.panelW, 2.8, 0.08),
+    doorMats[i]
+  );
+  // Offset: cạnh gốc tại pivot, panel mở ra nửa chiều rộng
+  panel.position.set(
+    dd.rotatePanel ? 0 : dd.panelW/2,
+    1.4,
+    dd.rotatePanel ? dd.panelW/2 : 0
+  );
+  g.add(panel);
+  g.position.set(...dd.pivot);
+  scene.add(g);
+  return g;
+});
+const doorAngles =[0,0,0,0,0,0];
+const doorTargets=[0,0,0,0,0,0];
+ 
+// ══ CẢM BIẾN ══
+box(0.5,0.4,0.4,new THREE.MeshLambertMaterial({color:0x0055cc}),-10.5,1.5,11.8);
+box(0.4,0.4,0.4,new THREE.MeshLambertMaterial({color:0x004400}),   0, 0.5,9);
+box(0.3,0.6,0.3,new THREE.MeshLambertMaterial({color:0x222222}),   2, 0.5,9);
+box(0.2,0.9,0.2,new THREE.MeshLambertMaterial({color:0x440000}),   4, 0.5,9);
+[[-2,0.5,-5.5],[2,0.5,-5.5],[-2,0.5,2.5],[2,0.5,2.5]].forEach(p=>
+  box(0.2,0.5,0.2,new THREE.MeshLambertMaterial({color:0x770000}),...p));
+ 
+// CẢM BIẾN
+box(0.5,0.4,0.4,new THREE.MeshLambertMaterial({color:0x0055cc}),-10.5,1.5,11.8); // HC-SR04
+box(0.4,0.4,0.4,new THREE.MeshLambertMaterial({color:0x004400}),   0, 0.5,9); // Gas
+box(0.3,0.6,0.3,new THREE.MeshLambertMaterial({color:0x222222}),   2, 0.5,9); // Mic
+box(0.2,0.9,0.2,new THREE.MeshLambertMaterial({color:0x440000}),   4, 0.5,9); // Đèn CB
+[[-2,0.5,-5.5],[2,0.5,-5.5],[-2,0.5,2.5],[2,0.5,2.5]].forEach(p=>
+  box(0.2,0.5,0.2,new THREE.MeshLambertMaterial({color:0x770000}),...p)); // IR
+ 
+/* ════════════════════════════════════════════
+   ORBIT CONTROLS (manual implementation)
+════════════════════════════════════════════ */
+let isDragging=false, prevX=0, prevY=0;
+let spherical={theta: Math.PI/5, phi: Math.PI/3.5, radius:35};
+const target=new THREE.Vector3(0,1,0);
+ 
+function updateCameraFromSpherical(){
+  camera.position.x=target.x+spherical.radius*Math.sin(spherical.phi)*Math.sin(spherical.theta);
+  camera.position.y=target.y+spherical.radius*Math.cos(spherical.phi);
+  camera.position.z=target.z+spherical.radius*Math.sin(spherical.phi)*Math.cos(spherical.theta);
+  camera.lookAt(target);
+}
+updateCameraFromSpherical();
+ 
+canvas.addEventListener('mousedown',e=>{isDragging=true;prevX=e.clientX;prevY=e.clientY});
+canvas.addEventListener('mouseup',()=>isDragging=false);
+canvas.addEventListener('mousemove',e=>{
+  if(!isDragging)return;
+  const dx=(e.clientX-prevX)*0.007, dy=(e.clientY-prevY)*0.007;
+  spherical.theta-=dx;
+  spherical.phi=Math.max(.1,Math.min(Math.PI/2.1,spherical.phi+dy));
+  prevX=e.clientX; prevY=e.clientY;
+  updateCameraFromSpherical();
+});
+canvas.addEventListener('wheel',e=>{
+  spherical.radius=Math.max(8,Math.min(60,spherical.radius+e.deltaY*0.05));
+  updateCameraFromSpherical(); e.preventDefault();
+},{passive:false});
+ 
+// Touch
+let lastTouchDist=0;
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){isDragging=true;prevX=e.touches[0].clientX;prevY=e.touches[0].clientY}
+  if(e.touches.length===2){lastTouchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)}
+},{passive:true});
+canvas.addEventListener('touchmove',e=>{
+  if(e.touches.length===1&&isDragging){
+    const dx=(e.touches[0].clientX-prevX)*0.01, dy=(e.touches[0].clientY-prevY)*0.01;
+    spherical.theta-=dx; spherical.phi=Math.max(.1,Math.min(Math.PI/2.1,spherical.phi+dy));
+    prevX=e.touches[0].clientX; prevY=e.touches[0].clientY;
+    updateCameraFromSpherical();
+  }
+  if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    spherical.radius=Math.max(8,Math.min(60,spherical.radius-(d-lastTouchDist)*0.1));
+    lastTouchDist=d; updateCameraFromSpherical();
+  }
+},{passive:true});
+canvas.addEventListener('touchend',()=>isDragging=false,{passive:true});
+ 
+// Room click raycasting
+const raycaster=new THREE.Raycaster();
+const mouse=new THREE.Vector2();
+canvas.addEventListener('click',e=>{
+  const rect=canvas.getBoundingClientRect();
+  mouse.x=((e.clientX-rect.left)/rect.width)*2-1;
+  mouse.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(mouse,camera);
+  const hits=raycaster.intersectObjects(roomTiles);
+  if(hits.length>0){
+    const room=hits[0].object.userData.room;
+    const idx=parseInt(room.replace('room',''));
+    if(!isNaN(idx)) toggleRoomLed(idx);
+  }
+});
+ 
+/* ── Camera Presets ── */
+function setCam(mode){
+  document.querySelectorAll('.hud-btn').forEach(b=>b.classList.remove('active'));
+  if(mode==='perspective'){
+    spherical={theta:Math.PI/5,phi:Math.PI/3.5,radius:35};
+    document.getElementById('btnPerspective').classList.add('active');
+  } else if(mode==='top'){
+    spherical={theta:0,phi:0.01,radius:32};
+    document.getElementById('btnTop').classList.add('active');
+  } else if(mode==='front'){
+    spherical={theta:0,phi:Math.PI/2.5,radius:32};
+    document.getElementById('btnFront').classList.add('active');
+  }
+  updateCameraFromSpherical();
+}
+function resetCam(){setCam('perspective')}
+ 
+/* ════════════════════════════════════════════
+   3D STATE UPDATE
+════════════════════════════════════════════ */
+let roomStates=[false,false,false,false];
+let gasState=false, doorStates=[false,false,false,false];
+let nguongCua=80;
+ 
+function setRoomLight(i, on){
+  roomStates[i]=on;
+  roomTiles[i].material.color.set(on ? 0x3a2e00 : CLR_OFF);
+  roomLights[i].intensity=on?3.5:0;
+  bulbs[i].material.color.set(on?0xffd740:0x222200);
+  if(gasState){
+    roomTiles[i].material.color.set(0x3a0000);
+    roomLights[i].color.set(0xff2020);
+  } else {
+    roomLights[i].color.set(0xffd740);
+  }
+}
+ 
+function applyGasState(gas){
+  gasState=gas;
+  const ov=document.getElementById('gas-overlay');
+  ov.className=gas?'active':'';
+  roomStates.forEach((_,i)=>setRoomLight(i,roomStates[i]));
+  ambLight.color.set(gas?0x5a1010:0x3a5070);
+  ambLight.intensity=gas?3.5:2.5;
+}
+ 
+function setDoor3D(i, open){
+  doorStates[i]=open;
+  // phong[0]=P1(door idx 1), [1]=P2(2), [2]=P3(3), [3]=P4(4)
+  const di=i+1;
+  if(di<doorTargets.length){
+    doorTargets[di]=open?(-Math.PI/2):0;
+    doorMats[di].color.set(open?0x00e676:0x1e3555);
+  }
+}
+ 
+function animateDoors(){
+  doorGroups.forEach((dg,i)=>{
+    const curr=doorAngles[i], tgt=doorTargets[i];
+    const diff=tgt-curr;
+    if(Math.abs(diff)>0.005){
+      doorAngles[i]+=diff*0.12;
+      // wallAxis='x' (tường dọc) → xoay Y; wallAxis='z' (tường ngang) → xoay Y
+      dg.rotation.y=doorAngles[i];
+    }
+  });
+}
+ 
+// Sonar person indicator
+let personPresent=false;
+const personGeo=new THREE.ConeGeometry(0.3,1.2,8);
+const personMat=new THREE.MeshLambertMaterial({color:0xff1744,transparent:true,opacity:0});
+const personMesh=new THREE.Mesh(personGeo,personMat);
+personMesh.position.set(8,0.6,6);
+scene.add(personMesh);
+ 
+let personBobT=0;
+function updatePerson(dist,nguong){
+  const near=dist>0&&dist<nguong;
+  personMat.opacity=near?0.9:0;
+  if(near){
+    personBobT+=0.05;
+    personMesh.position.y=0.6+Math.sin(personBobT)*0.15;
+  }
+}
+ 
+// Sonar beam visualization
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+/* ════════════════════════════════════════════
+   MINI CHART
+════════════════════════════════════════════ */
+const miniCtx=document.getElementById('miniChart').getContext('2d');
+const miniChart=new Chart(miniCtx,{
+  type:'line',
+  data:{labels:[],datasets:[{data:[],borderColor:'#00d4ff',borderWidth:1.5,
+    backgroundColor:'rgba(0,212,255,0.06)',fill:true,tension:0.3,pointRadius:0}]},
+  options:{
+    responsive:true,maintainAspectRatio:false,animation:false,
+    plugins:{legend:{display:false},tooltip:{enabled:false}},
+    scales:{
+      x:{display:false},
+      y:{min:0,max:300,display:false}
+    }
+  }
+});
+function pushMiniDist(val){
+  miniChart.data.labels.push('');
+  miniChart.data.datasets[0].data.push(val<0?null:val);
+  if(miniChart.data.labels.length>40){miniChart.data.labels.shift();miniChart.data.datasets[0].data.shift()}
+  miniChart.update('none');
+}
+ 
+/* ════════════════════════════════════════════
+   API SYNC
+════════════════════════════════════════════ */
+async function sync(){
+  try{
+    const res=await fetch(apiUrl('/state'),{signal:AbortSignal.timeout(1400)});
+    const d=await res.json();
+    const dist=parseFloat(d.dist);
+    nguongCua=d.nguongCua||80;
+ 
+    // Stats
+    const denOn=d.rooms.filter(r=>r.on).length;
+    document.getElementById('scDenV').textContent=denOn;
+    document.getElementById('scDen').className='stat-mini'+(denOn>0?' s-blue':'');
+    document.getElementById('scDistV').textContent=dist>0?dist.toFixed(1):'--';
+    const isDanger=dist>0&&dist<nguongCua;
+    document.getElementById('scDist').className='stat-mini'+(isDanger?' s-red':dist>0?' s-blue':'');
+    document.getElementById('scGasV').textContent=d.gas?'⚠':'OK';
+    document.getElementById('scGas').className='stat-mini'+(d.gas?' s-red':'');
+    document.getElementById('scSndV').textContent=d.sound?'⚠':'OK';
+    document.getElementById('scSnd').className='stat-mini'+(d.sound?' s-amber':'');
+ 
+    // Alerts
+    const ga=document.getElementById('gasAlert');
+    ga.className='alert-item'+(d.gas?' fire':'');
+    ga.innerHTML=d.gas
+      ?'<span class="a-icon">🔥</span><span>⚠ KHÍ GAS!</span><button class="a-btn" onclick="doReset()">Tắt</button>'
+      :'<span class="a-icon">✅</span><span>Gas: Bình thường</span>';
+    const sa=document.getElementById('sndAlert');
+    sa.className='alert-item'+(d.sound?' warn':'');
+    sa.innerHTML=d.sound
+      ?'<span class="a-icon">🔊</span><span>⚠ ÂM THANH!</span><button class="a-btn" onclick="doReset()">Tắt</button>'
+      :'<span class="a-icon">✅</span><span>Âm thanh: Bình thường</span>';
+ 
+    // Auto
+    const ar=document.getElementById('autoRow');
+    const ap=document.getElementById('autoPill');
+    ar.className='auto-row'+(d.auto?' on':'');
+    ap.className='auto-pill'+(d.auto?' on':'');
+    ap.textContent=d.auto?'BẬT':'TẮT';
+ 
+    // Sonar
+    document.getElementById('sonarCnt').textContent=d.sonarCount||0;
+    pushMiniDist(dist);
+    if(dist<0){
+      document.getElementById('sonarNum').textContent='--';
+      document.getElementById('sonarNum').style.color='var(--tx2)';
+      document.getElementById('sonarSt').textContent='Ngoài tầm đo';
+    } else {
+      document.getElementById('sonarNum').textContent=dist.toFixed(1);
+      document.getElementById('sonarNum').style.color=isDanger?'var(--red)':'var(--cyan)';
+      document.getElementById('sonarSt').textContent=isDanger?'⚠ CÓ NGƯỜI':'✔ Trống';
+      document.getElementById('sonarSt').style.color=isDanger?'var(--red)':'var(--tx2)';
+    }
+ 
+    // 3D: rooms
+    d.rooms.forEach((r,i)=>setRoomLight(i,r.on));
+    applyGasState(d.gas);
+    updatePerson(dist, nguongCua);
+ 
+    // Sonar beam
+    
+ 
+    // Room list UI
+    document.getElementById('roomList').innerHTML=d.rooms.map((r,i)=>`
+      <div class="room-item ${r.on?'on':''}" onclick="toggleRoomLed(${i})">
+        <div class="room-dot"></div>
+        <div class="room-name">${['Phòng 1','Phòng 2','Phòng 3','Phòng 4'][i]}</div>
+        <div class="room-ir">IR: ${r.count}</div>
+        <div class="room-btns">
+          <button class="rbtn rbtn-on" onclick="event.stopPropagation();setLed(${i},1)">Bật</button>
+          <button class="rbtn rbtn-off" onclick="event.stopPropagation();setLed(${i},0)">Tắt</button>
+        </div>
+      </div>`).join('');
+ 
+    setConn(true);
+  }catch(e){setConn(false)}
+}
+ 
+async function syncCua(){
+  try{
+    const res=await fetch(apiUrl('/state_cua'),{signal:AbortSignal.timeout(1200)});
+    const d=await res.json();
+    d.phong.forEach((mo,i)=>{
+      setDoor3D(i,mo);
+      const ids=[['stSau','dSau'],['stEsp','dEsp'],['stUno','dUno']];
+      if(ids[i]){
+        document.getElementById(ids[i][0]).textContent=mo?'Đang mở':'Đóng';
+        document.getElementById(ids[i][1]).className='door-item'+(mo?' open':'');
+      }
+    });
+  }catch(e){}
+}
+ 
+function setConn(ok){
+  document.getElementById('connDot').className='conn-dot'+(ok?'':' err');
+  document.getElementById('connLbl').textContent=ok?'ONLINE':'MẤT KẾT NỐI';
+}
+ 
+/* ════════════════════════════════════════════
+   ACTIONS
+════════════════════════════════════════════ */
+async function toggleAuto(){await fetch(apiUrl('/auto'));sync()}
+async function doReset(){await fetch(apiUrl('/reset'));sync()}
+async function setLed(i,v){await fetch(apiUrl('/led?i='+i+'&v='+v));sync()}
+async function toggleRoomLed(i){await setLed(i,roomStates[i]?0:1)}
+async function allLed(v){for(let i=0;i<4;i++)await fetch(apiUrl('/led?i='+i+'&v='+v));sync()}
+async function moCuaChinh(){const el=document.getElementById('dChinh');el.className='door-item open';await fetch(apiUrl('/mo_cua_chinh'));setTimeout(()=>{el.className='door-item';syncCua()},4000)}
+async function dongCuaChinh(){await fetch(apiUrl('/dong_cua_chinh'));syncCua()}
+async function moPhong(i){await fetch(apiUrl('/mo_phong?i='+i));syncCua()}
+async function dongPhong(i){await fetch(apiUrl('/dong_phong?i='+i));syncCua()}
+ 
+/* ════════════════════════════════════════════
+   RESIZE
+════════════════════════════════════════════ */
+function resize(){
+  const w=wrap.offsetWidth||wrap.clientWidth||window.innerWidth-280;
+  const h=wrap.offsetHeight||wrap.clientHeight||window.innerHeight-52;
+  if(w<10||h<10)return;
+  renderer.setSize(w,h,false);
+  camera.aspect=w/h;
+  camera.updateProjectionMatrix();
+}
+const ro=new ResizeObserver(()=>resize());
+ro.observe(wrap);
+// Đợi DOM layout hoàn toàn rồi mới resize
+window.addEventListener('load', ()=>{
+  setTimeout(()=>{ resize(); }, 100);
+});
+window.addEventListener('resize', resize);
+// Fallback thêm
+setTimeout(resize, 300);
+setTimeout(resize, 800);
+ 
+/* ════════════════════════════════════════════
+   RENDER LOOP
+════════════════════════════════════════════ */
+let t=0;
+function animate(){
+  requestAnimationFrame(animate);
+  t+=0.016;
+ 
+  // Sonar beam pulse
+  
+  // Animate doors
+  animateDoors();
+ 
+  // Gas overlay pulse handled by CSS animation
+  // Slight ambient glow pulse on active rooms
+  roomLights.forEach((l,i)=>{
+    if(roomStates[i]&&!gasState){
+      l.intensity=1.8+Math.sin(t*1.5+i)*0.2;
+    }
+  });
+ 
+  renderer.render(scene,camera);
+}
+animate();
+ 
+/* ════════════════════════════════════════════
+   POLLING
+════════════════════════════════════════════ */
+sync();
+syncCua();
+setInterval(sync,800);
+setInterval(syncCua,2000);
+</script>
+</body>
+</html>

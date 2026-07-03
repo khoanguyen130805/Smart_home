@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quản Lý Thành Viên · Nhà Thông Minh</title>
+<style>
+:root{
+  --bg:#05080f;--panel:#0a0f1e;--border:rgba(255,255,255,0.07);
+  --blue:#3d7eff;--cyan:#00d4ff;--green:#00e676;--red:#ff1744;--amber:#ffab00;
+  --tx:#e8eeff;--tx2:#4a5980;--font:'Segoe UI',system-ui,sans-serif;--mono:'SF Mono','Fira Code',monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);font-family:var(--font);color:var(--tx);min-height:100vh}
+
+#topbar{background:rgba(5,8,15,.97);border-bottom:1px solid var(--border);display:flex;align-items:center;gap:16px;padding:0 24px;height:54px;position:sticky;top:0;z-index:100;backdrop-filter:blur(20px)}
+.tb-mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#ef4444,#f97316);display:flex;align-items:center;justify-content:center;font-size:15px}
+.tb-name{font-size:.9rem;font-weight:700}.tb-sub{font-size:.6rem;color:var(--tx2);letter-spacing:.1em;text-transform:uppercase}
+.tb-nav{display:flex;gap:4px;margin-left:auto;background:#0d1225;border:1px solid var(--border);border-radius:9px;padding:3px}
+.tb-nav a{padding:5px 13px;border-radius:6px;font-size:.68rem;font-weight:700;letter-spacing:.06em;text-decoration:none;color:var(--tx2);transition:all .2s}
+.tb-nav a:hover{color:#e2e8f0;background:rgba(255,255,255,.05)}
+.tb-nav a.active{background:linear-gradient(135deg,#ef4444,#f97316);color:#fff;box-shadow:0 2px 10px rgba(239,68,68,.3)}
+.btn-logout{background:rgba(239,68,68,.12);border:1px solid rgba(239,68,68,.35);color:#f87171;border-radius:7px;padding:5px 12px;cursor:pointer;font-size:.65rem;font-weight:700}
+
+.main{max-width:1200px;margin:0 auto;padding:28px 20px}
+.page-title{font-size:1.4rem;font-weight:700;margin-bottom:4px}
+.page-sub{font-size:.75rem;color:var(--tx2);margin-bottom:24px}
+
+/* API STATUS */
+.api-bar{display:flex;align-items:center;gap:8px;background:#0d1225;border:1px solid var(--border);border-radius:8px;padding:8px 14px;margin-bottom:20px;font-size:.72rem}
+.api-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.api-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green)}
+.api-dot.err{background:var(--red);box-shadow:0 0 6px var(--red)}
+.api-dot.wait{background:var(--amber);box-shadow:0 0 6px var(--amber)}
+
+/* STATS */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.stat-card{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px;position:relative;overflow:hidden}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.stat-card.s-blue::before{background:var(--blue)}.stat-card.s-red::before{background:var(--red)}
+.stat-card.s-green::before{background:var(--green)}.stat-card.s-amber::before{background:var(--amber)}
+.stat-icon{font-size:22px;margin-bottom:8px}.stat-num{font-size:1.8rem;font-weight:200;font-family:var(--mono);line-height:1}
+.stat-lbl{font-size:.6rem;color:var(--tx2);text-transform:uppercase;letter-spacing:.1em;margin-top:4px}
+
+.grid2{display:grid;grid-template-columns:380px 1fr;gap:20px;align-items:start}
+@media(max-width:900px){.grid2{grid-template-columns:1fr}.stats-bar{grid-template-columns:1fr 1fr}}
+
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.card-header{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.card-title{font-size:.78rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--tx2)}
+.card-body{padding:18px}
+
+/* FORM */
+.form-group{margin-bottom:12px}
+.form-label{display:block;font-size:.65rem;color:var(--tx2);letter-spacing:.08em;text-transform:uppercase;margin-bottom:5px}
+.form-input{width:100%;background:#0d1225;border:1px solid var(--border);border-radius:8px;padding:9px 12px;color:var(--tx);font-size:.82rem;font-family:var(--font);outline:none;transition:all .2s}
+.form-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(61,126,255,.1)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.role-select{display:flex;gap:8px}
+.role-opt{flex:1;padding:8px;border-radius:8px;border:1px solid var(--border);background:#0d1225;text-align:center;cursor:pointer;transition:all .2s;font-size:.72rem;font-weight:700;color:var(--tx2)}
+.role-opt.sel-admin{border-color:rgba(239,68,68,.5);background:rgba(239,68,68,.1);color:#fca5a5}
+.role-opt.sel-guest{border-color:rgba(0,212,255,.4);background:rgba(0,212,255,.08);color:var(--cyan)}
+.btn{width:100%;padding:10px;border-radius:9px;font-size:.78rem;font-weight:700;cursor:pointer;border:none;letter-spacing:.06em;transition:all .2s;margin-top:6px}
+.btn-primary{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#fff;box-shadow:0 4px 15px rgba(61,126,255,.25)}
+.btn-primary:hover{opacity:.88}
+.msg{border-radius:8px;padding:9px 13px;font-size:.75rem;margin-bottom:10px;display:none}
+.msg.show{display:block}
+.msg-err{background:rgba(255,23,68,.1);border:1px solid rgba(255,23,68,.3);color:#fca5a5}
+.msg-ok{background:rgba(0,230,118,.1);border:1px solid rgba(0,230,118,.3);color:var(--green)}
+
+/* LIST */
+.search-wrap{position:relative;margin-bottom:10px}
+.search-wrap input{width:100%;background:#0d1225;border:1px solid var(--border);border-radius:8px;padding:9px 13px 9px 34px;color:var(--tx);font-size:.8rem;outline:none;transition:all .2s}
+.search-wrap input:focus{border-color:var(--blue)}
+.search-icon{position:absolute;left:11px;top:50%;transform:translateY(-50%);color:var(--tx2);font-size:13px;pointer-events:none}
+.room-filter{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.rf-btn{padding:4px 12px;border-radius:8px;font-size:.63rem;font-weight:700;cursor:pointer;border:1px solid var(--border);background:#0d1225;color:var(--tx2);transition:all .2s}
+.rf-btn.active{border-color:var(--blue);color:var(--blue);background:rgba(61,126,255,.1)}
+
+.member-list{display:flex;flex-direction:column;gap:8px;max-height:600px;overflow-y:auto}
+.member-item{background:#0d1225;border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:10px;transition:all .2s}
+.member-item:hover{border-color:rgba(61,126,255,.2);background:#111827}
+.member-avatar{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex-shrink:0}
+.av-admin{background:rgba(239,68,68,.15);color:#fca5a5;border:1px solid rgba(239,68,68,.25)}
+.av-guest{background:rgba(0,212,255,.1);color:var(--cyan);border:1px solid rgba(0,212,255,.2)}
+.member-info{flex:1;min-width:0}
+.member-name{font-size:.82rem;font-weight:600;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.member-meta{font-size:.63rem;color:var(--tx2);display:flex;gap:6px;flex-wrap:wrap}
+.role-badge{padding:2px 8px;border-radius:10px;font-size:.58rem;font-weight:700;text-transform:uppercase;flex-shrink:0}
+.rb-admin{background:rgba(239,68,68,.1);color:#fca5a5;border:1px solid rgba(239,68,68,.25)}
+.rb-guest{background:rgba(0,212,255,.08);color:var(--cyan);border:1px solid rgba(0,212,255,.2)}
+.room-badge{padding:2px 8px;border-radius:10px;font-size:.58rem;font-weight:700;background:rgba(61,126,255,.1);color:var(--blue);border:1px solid rgba(61,126,255,.2);flex-shrink:0}
+.item-btns{display:flex;gap:4px;flex-shrink:0}
+.ibtn{padding:5px 9px;border-radius:6px;font-size:.6rem;font-weight:700;cursor:pointer;border:1px solid;transition:all .2s}
+.ibtn-edit{background:rgba(61,126,255,.08);color:var(--blue);border-color:rgba(61,126,255,.25)}
+.ibtn-del{background:rgba(255,23,68,.08);color:#f87171;border-color:rgba(255,23,68,.2)}
+.ibtn:hover{opacity:.75}.ibtn:disabled{opacity:.3;cursor:not-allowed}
+
+/* MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:200;display:none;align-items:center;justify-content:center;backdrop-filter:blur(4px)}
+.modal-bg.show{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:28px;max-width:460px;width:95%}
+.modal-title{font-size:1rem;font-weight:700;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.modal-btns{display:flex;gap:10px;margin-top:16px}
+.modal-btns button{flex:1;padding:10px;border-radius:8px;font-size:.75rem;font-weight:700;cursor:pointer;border:1px solid}
+.btn-cancel{background:#0d1225;color:var(--tx2);border-color:var(--border)}
+.btn-confirm-del{background:rgba(255,23,68,.12);color:var(--red);border-color:rgba(255,23,68,.3)}
+.btn-confirm-del:hover{background:rgba(255,23,68,.22)}
+.btn-confirm-ok{background:linear-gradient(135deg,var(--blue),var(--cyan));color:#fff;border-color:transparent}
+
+.server-url{font-family:var(--mono);font-size:.72rem;color:var(--cyan)}
+.empty-state{text-align:center;padding:40px;color:var(--tx2);font-size:.8rem}
+</style>
+</head>
+<body>
+<header id="topbar">
+  <div class="tb-mark">👑</div>
+  <div style="margin-left:4px">
+    <div class="tb-name">Quản Lý Thành Viên</div>
+    <div class="tb-sub">Admin Panel · Nhà Thông Minh</div>
+  </div>
+  <div class="tb-nav">
+    <a href="control_FIXED.html">⚡ Điều khiển</a>
+    <a href="monitor_ai.html">📊 Giám sát</a>
+    <a href="digital_twin_3d.html">🏠 Digital Twin</a>
+    <a href="members.html" class="active">👑 Thành viên</a>
+  </div>
+  <button class="btn-logout" onclick="doLogout()">🚪 Xuất</button>
+</header>
+
+<!-- MODAL XÁC NHẬN XÓA -->
+<div class="modal-bg" id="delModal">
+  <div class="modal">
+    <div class="modal-title">🗑️ Xác nhận xóa</div>
+    <div style="font-size:.8rem;color:var(--tx2)" id="delModalMsg"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('delModal')">Hủy</button>
+      <button class="btn-confirm-del" onclick="confirmDelete()">Xóa</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CHỈNH SỬA -->
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <div class="modal-title">✏️ Chỉnh sửa thành viên</div>
+    <input type="hidden" id="editId">
+    <div class="form-row">
+      <div class="form-group"><label class="form-label">Họ tên</label><input class="form-input" id="editHoTen"></div>
+      <div class="form-group"><label class="form-label">SĐT</label><input class="form-input" id="editPhone"></div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Phòng</label>
+        <select class="form-input" id="editRoom">
+          <option value="">-- Chưa phân --</option>
+          <option value="Phòng 1">Phòng 1</option>
+          <option value="Phòng 2">Phòng 2</option>
+          <option value="Phòng 3">Phòng 3</option>
+          <option value="Phòng 4">Phòng 4</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Vai trò</label>
+        <select class="form-input" id="editRole">
+          <option value="guest">🏠 Guest</option>
+          <option value="admin">👑 Admin</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group"><label class="form-label">Mật khẩu mới (bỏ trống = giữ nguyên)</label><input class="form-input" id="editPassword" type="password" placeholder="••••••••"></div>
+    <div class="form-group"><label class="form-label">Ghi chú</label><input class="form-input" id="editNote"></div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('editModal')">Hủy</button>
+      <button class="btn-confirm-ok" onclick="confirmEdit()">💾 Lưu</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="page-title">👑 Quản Lý Thành Viên</div>
+  <div class="page-sub">Chỉ Admin mới truy cập được · Dữ liệu lưu SQLite qua Python server</div>
+
+  <!-- API STATUS -->
+  <div class="api-bar">
+    <div class="api-dot wait" id="apiDot"></div>
+    <span id="apiStatus">Đang kết nối server...</span>
+    <span style="margin-left:auto;color:var(--tx2)">Server: </span>
+    <span class="server-url" id="apiUrlDisplay"></span>
+  </div>
+
+  <!-- STATS -->
+  <div class="stats-bar">
+    <div class="stat-card s-blue"><div class="stat-icon">👥</div><div class="stat-num" id="stTotal">--</div><div class="stat-lbl">Tổng thành viên</div></div>
+    <div class="stat-card s-red"><div class="stat-icon">👑</div><div class="stat-num" id="stAdmin">--</div><div class="stat-lbl">Admin</div></div>
+    <div class="stat-card s-green"><div class="stat-icon">🏠</div><div class="stat-num" id="stGuest">--</div><div class="stat-lbl">Guest</div></div>
+    <div class="stat-card s-amber"><div class="stat-icon">📅</div><div class="stat-num" id="stToday">--</div><div class="stat-lbl">Đăng ký hôm nay</div></div>
+  </div>
+
+  <div class="grid2">
+    <!-- FORM THÊM -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">➕ Thêm thành viên mới</div></div>
+      <div class="card-body">
+        <div class="msg msg-err" id="errMsg"></div>
+        <div class="msg msg-ok"  id="sucMsg"></div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Họ tên *</label><input class="form-input" id="fHoTen" placeholder="Nguyễn Văn A"></div>
+          <div class="form-group"><label class="form-label">Số điện thoại</label><input class="form-input" id="fPhone" placeholder="0912345678"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label class="form-label">Tên đăng nhập *</label><input class="form-input" id="fUsername" placeholder="vana" autocomplete="off"></div>
+          <div class="form-group"><label class="form-label">Mật khẩu *</label><input class="form-input" id="fPassword" type="password" placeholder="••••••••" autocomplete="off"></div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phòng</label>
+          <select class="form-input" id="fRoom">
+            <option value="">-- Chưa phân phòng --</option>
+            <option value="Phòng 1">Phòng 1</option>
+            <option value="Phòng 2">Phòng 2</option>
+            <option value="Phòng 3">Phòng 3</option>
+            <option value="Phòng 4">Phòng 4</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Vai trò *</label>
+          <div class="role-select">
+            <div class="role-opt" id="roleAdmin" onclick="selectRole('admin')">👑 Admin</div>
+            <div class="role-opt sel-guest" id="roleGuest" onclick="selectRole('guest')">🏠 Guest</div>
+          </div>
+        </div>
+        <div class="form-group"><label class="form-label">Ghi chú</label><input class="form-input" id="fNote" placeholder="Thông tin thêm..."></div>
+        <button class="btn btn-primary" onclick="addMember()">➕ Thêm thành viên</button>
+      </div>
+    </div>
+
+    <!-- DANH SÁCH -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">📋 Danh sách thành viên</div>
+        <div style="font-size:.65rem;color:var(--tx2)" id="memberCount">--</div>
+      </div>
+      <div class="card-body">
+        <div class="search-wrap">
+          <span class="search-icon">🔍</span>
+          <input placeholder="Tìm tên, username, SĐT..." oninput="loadList()" id="searchInput">
+        </div>
+        <div class="room-filter">
+          <button class="rf-btn active" onclick="setFilter('',this)">Tất cả</button>
+          <button class="rf-btn" onclick="setFilter('admin',this)">Admin</button>
+          <button class="rf-btn" onclick="setFilter('guest',this)">Guest</button>
+          <button class="rf-btn" onclick="setFilter('p1',this)">P.1</button>
+          <button class="rf-btn" onclick="setFilter('p2',this)">P.2</button>
+          <button class="rf-btn" onclick="setFilter('p3',this)">P.3</button>
+          <button class="rf-btn" onclick="setFilter('p4',this)">P.4</button>
+        </div>
+        <div class="member-list" id="memberList"><div class="empty-state">⏳ Đang tải...</div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* AUTH */
+(function(){
+  if(sessionStorage.getItem('smarthome_auth')!=='1'||sessionStorage.getItem('smarthome_role')!=='admin')
+    window.location.replace('login.html');
+})();
+function doLogout(){sessionStorage.clear();window.location.replace('login.html')}
+
+/* API */
+const API = 'http://localhost:5000';
+document.getElementById('apiUrlDisplay').textContent = API;
+
+let filterMode = '';
+let selectedRole = 'guest';
+let pendingDelId = null;
+
+async function api(path, method='GET', body=null){
+  const token = sessionStorage.getItem('smarthome_token');
+  const opts = {method, headers:{'Content-Type':'application/json'}};
+  if(token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if(body) opts.body = JSON.stringify(body);
+  const r = await fetch(API+path, opts);
+  if(r.status === 401 || r.status === 403){
+    sessionStorage.clear();
+    window.location.replace('login.html');
+    return {ok:false, msg:'Phiên đăng nhập hết hạn'};
+  }
+  return r.json();
+}
+
+async function checkApi(){
+  try{
+    await api('/api/stats');
+    document.getElementById('apiDot').className='api-dot ok';
+    document.getElementById('apiStatus').textContent='Server đang chạy · SQLite';
+  }catch{
+    document.getElementById('apiDot').className='api-dot err';
+    document.getElementById('apiStatus').textContent='Không kết nối được server — chạy: python server.py';
+  }
+}
+
+async function loadStats(){
+  try{
+    const r = await api('/api/stats');
+    if(r.ok){
+      document.getElementById('stTotal').textContent = r.data.total;
+      document.getElementById('stAdmin').textContent = r.data.admin;
+      document.getElementById('stGuest').textContent = r.data.guest;
+      document.getElementById('stToday').textContent = r.data.today;
+    }
+  }catch{}
+}
+
+async function loadList(){
+  const search = document.getElementById('searchInput').value;
+  let q = '/api/members?';
+  if(filterMode==='admin'||filterMode==='guest') q+=`role=${filterMode}&`;
+  else if(filterMode.startsWith('p')) q+=`room=Phòng ${filterMode[1]}&`;
+  if(search) q+=`search=${encodeURIComponent(search)}&`;
+
+  try{
+    const r = await api(q);
+    if(!r.ok) return;
+    const members = r.data;
+    document.getElementById('memberCount').textContent = `${members.length} thành viên`;
+    if(!members.length){
+      document.getElementById('memberList').innerHTML='<div class="empty-state">🔍 Không có thành viên nào</div>';
+      return;
+    }
+    document.getElementById('memberList').innerHTML = members.map(m=>{
+      const isAdmin = m.role==='admin';
+      const init = (m.ho_ten||'?').split(' ').pop()[0]?.toUpperCase()||'?';
+      const date = new Date(m.created_at).toLocaleDateString('vi-VN');
+      return `<div class="member-item">
+        <div class="member-avatar ${isAdmin?'av-admin':'av-guest'}">${init}</div>
+        <div class="member-info">
+          <div class="member-name">${m.ho_ten} ${m.builtin?'<span style="font-size:.58rem;color:var(--tx2)">[hệ thống]</span>':''}</div>
+          <div class="member-meta">
+            <span>🔑 ${m.username}</span>
+            ${m.phone?`<span>📞 ${m.phone}</span>`:''}
+            <span>📅 ${date}</span>
+            ${m.note?`<span>📝 ${m.note}</span>`:''}
+          </div>
+        </div>
+        ${m.room?`<div class="room-badge">${m.room}</div>`:''}
+        <div class="role-badge ${isAdmin?'rb-admin':'rb-guest'}">${isAdmin?'👑 Admin':'🏠 Guest'}</div>
+        <div class="item-btns">
+          <button class="ibtn ibtn-edit" onclick='openEdit(${JSON.stringify(m)})'>✏️</button>
+          <button class="ibtn ibtn-del" onclick="openDel('${m.id}','${m.ho_ten}')" ${m.builtin?'disabled':''}>🗑️</button>
+        </div>
+      </div>`;
+    }).join('');
+  }catch{
+    document.getElementById('memberList').innerHTML='<div class="empty-state">❌ Lỗi kết nối server</div>';
+  }
+}
+
+function setFilter(f, btn){
+  filterMode = f;
+  document.querySelectorAll('.rf-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  loadList();
+}
+
+function selectRole(r){
+  selectedRole=r;
+  document.getElementById('roleAdmin').className='role-opt'+(r==='admin'?' sel-admin':'');
+  document.getElementById('roleGuest').className='role-opt'+(r==='guest'?' sel-guest':'');
+}
+
+async function addMember(){
+  const hoTen    = document.getElementById('fHoTen').value.trim();
+  const username = document.getElementById('fUsername').value.trim().toLowerCase();
+  const password = document.getElementById('fPassword').value;
+  const phone    = document.getElementById('fPhone').value.trim();
+  const room     = document.getElementById('fRoom').value;
+  const note     = document.getElementById('fNote').value.trim();
+  hideMsg();
+  if(!hoTen)    return showErr('Vui lòng nhập họ tên!');
+  if(!username||username.length<3) return showErr('Tên đăng nhập ít nhất 3 ký tự!');
+  if(!password||password.length<6) return showErr('Mật khẩu ít nhất 6 ký tự!');
+  try{
+    const r = await api('/api/members','POST',{ho_ten:hoTen,username,password,role:selectedRole,phone,room,note});
+    if(r.ok){
+      showOk(`✅ Đã thêm "${hoTen}" thành công! Telegram đã gửi thông báo.`);
+      ['fHoTen','fPhone','fUsername','fPassword','fNote'].forEach(id=>document.getElementById(id).value='');
+      document.getElementById('fRoom').value='';
+      selectRole('guest');
+      loadList(); loadStats();
+    } else showErr(r.msg);
+  }catch{ showErr('Không kết nối được server!'); }
+}
+
+/* DELETE */
+function openDel(id, name){
+  pendingDelId=id;
+  document.getElementById('delModalMsg').textContent=`Xóa thành viên "${name}"? Hành động này không thể hoàn tác.`;
+  document.getElementById('delModal').classList.add('show');
+}
+async function confirmDelete(){
+  if(!pendingDelId) return;
+  try{
+    const r = await api('/api/members/'+pendingDelId,'DELETE');
+    closeModal('delModal');
+    if(r.ok){ showOk('🗑️ Đã xóa thành viên!'); loadList(); loadStats(); }
+    else showErr(r.msg);
+  }catch{ showErr('Lỗi kết nối!'); }
+}
+
+/* EDIT */
+function openEdit(m){
+  document.getElementById('editId').value   = m.id;
+  document.getElementById('editHoTen').value= m.ho_ten;
+  document.getElementById('editPhone').value= m.phone||'';
+  document.getElementById('editRoom').value = m.room||'';
+  document.getElementById('editRole').value = m.role;
+  document.getElementById('editNote').value = m.note||'';
+  document.getElementById('editPassword').value='';
+  document.getElementById('editModal').classList.add('show');
+}
+async function confirmEdit(){
+  const id  = document.getElementById('editId').value;
+  const pw  = document.getElementById('editPassword').value;
+  const data = {
+    ho_ten: document.getElementById('editHoTen').value.trim(),
+    phone:  document.getElementById('editPhone').value.trim(),
+    room:   document.getElementById('editRoom').value,
+    role:   document.getElementById('editRole').value,
+    note:   document.getElementById('editNote').value.trim(),
+  };
+  if(pw) data.password = pw;
+  try{
+    const r = await api('/api/members/'+id,'PUT',data);
+    closeModal('editModal');
+    if(r.ok){ showOk('✅ Đã cập nhật thành viên!'); loadList(); }
+    else showErr(r.msg);
+  }catch{ showErr('Lỗi kết nối!'); }
+}
+
+function closeModal(id){ document.getElementById(id).classList.remove('show'); pendingDelId=null; }
+function showErr(m){const e=document.getElementById('errMsg');e.textContent=m;e.className='msg msg-err show';}
+function showOk(m){const e=document.getElementById('sucMsg');e.textContent=m;e.className='msg msg-ok show';setTimeout(()=>e.className='msg msg-ok',4000);}
+function hideMsg(){document.getElementById('errMsg').className='msg msg-err';document.getElementById('sucMsg').className='msg msg-ok';}
+
+/* INIT */
+checkApi();
+loadStats();
+loadList();
+setInterval(()=>{checkApi();loadStats();},10000);
+</script>
+</body>
+</html>

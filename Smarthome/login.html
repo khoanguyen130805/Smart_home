@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nhà Thông Minh · Xác thực</title>
+<style>
+/* ═══════════════════════════════════════════
+   TOKENS
+═══════════════════════════════════════════ */
+:root {
+  --bg:        #02060f;
+  --bg2:       #060d1c;
+  --bg3:       #0a1428;
+  --border:    #12243d;
+  --border2:   #1a3358;
+  --cyan:      #22d3ee;
+  --cyan-dim:  #0e7490;
+  --blue:      #3b82f6;
+  --blue-dim:  #1d4ed8;
+  --green:     #10b981;
+  --red:       #ef4444;
+  --text:      #e2e8f0;
+  --text2:     #64748b;
+  --text3:     #1e3158;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ── ANIMATED BACKGROUND ── */
+.bg-canvas {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden;
+}
+
+/* Grid blueprint */
+.bg-canvas::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    linear-gradient(rgba(34,211,238,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34,211,238,0.025) 1px, transparent 1px);
+  background-size: 50px 50px;
+}
+
+/* Radial glow center */
+.bg-canvas::after {
+  content: '';
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 700px; height: 700px;
+  background: radial-gradient(ellipse, rgba(37,99,235,0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+/* Floating orbs */
+.orb {
+  position: absolute; border-radius: 50%;
+  filter: blur(80px); pointer-events: none;
+  animation: drift linear infinite;
+  opacity: 0.18;
+}
+.orb1 { width:420px;height:420px; background:#1d4ed8; top:-10%;left:-8%;  animation-duration:22s; }
+.orb2 { width:320px;height:320px; background:#0891b2; bottom:-5%;right:-5%; animation-duration:17s; animation-delay:-8s; }
+.orb3 { width:200px;height:200px; background:#4f46e5; top:55%;left:60%;   animation-duration:28s; animation-delay:-4s; }
+
+@keyframes drift {
+  0%  { transform: translate(0, 0) scale(1); }
+  33% { transform: translate(30px, -20px) scale(1.05); }
+  66% { transform: translate(-20px, 15px) scale(0.95); }
+  100%{ transform: translate(0, 0) scale(1); }
+}
+
+/* Scan line */
+.scan-line {
+  position: fixed; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34,211,238,0.35), transparent);
+  animation: scan 6s linear infinite;
+  z-index: 1; pointer-events: none;
+}
+@keyframes scan { 0%{ top:-2% } 100%{ top:102% } }
+
+/* ── CARD ── */
+.card-wrap {
+  position: relative; z-index: 10;
+  width: 100%; max-width: 420px;
+  padding: 20px;
+}
+
+.card {
+  background: rgba(6,13,28,0.85);
+  border: 1px solid var(--border2);
+  border-radius: 20px;
+  padding: 40px 38px 36px;
+  backdrop-filter: blur(32px);
+  box-shadow:
+    0 0 0 1px rgba(34,211,238,0.04),
+    0 32px 80px rgba(0,0,0,0.6),
+    0 0 60px rgba(37,99,235,0.06);
+  position: relative; overflow: hidden;
+}
+
+/* Top accent bar */
+.card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, var(--blue-dim), var(--cyan), var(--blue-dim));
+}
+
+/* Corner brackets */
+.card::after {
+  content: '';
+  position: absolute; bottom: 0; right: 0;
+  width: 60px; height: 60px;
+  border-bottom: 2px solid rgba(34,211,238,0.15);
+  border-right:  2px solid rgba(34,211,238,0.15);
+  border-radius: 0 0 18px 0;
+  pointer-events: none;
+}
+.corner-tl {
+  position: absolute; top: 0; left: 0;
+  width: 50px; height: 50px;
+  border-top:  2px solid rgba(34,211,238,0.12);
+  border-left: 2px solid rgba(34,211,238,0.12);
+  border-radius: 18px 0 0 0;
+}
+
+/* ── LOGO ── */
+.logo-wrap {
+  display: flex; flex-direction: column; align-items: center;
+  margin-bottom: 32px;
+}
+.logo-hex {
+  width: 64px; height: 64px;
+  background: linear-gradient(135deg, #1e40af, #0891b2);
+  clip-path: polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px;
+  box-shadow: 0 0 30px rgba(34,211,238,0.3), 0 0 60px rgba(37,99,235,0.2);
+  margin-bottom: 16px;
+  animation: hexPulse 3s ease-in-out infinite;
+}
+@keyframes hexPulse {
+  0%,100%{ box-shadow: 0 0 30px rgba(34,211,238,0.3), 0 0 60px rgba(37,99,235,0.2); }
+  50%    { box-shadow: 0 0 45px rgba(34,211,238,0.5), 0 0 80px rgba(37,99,235,0.3); }
+}
+.logo-title {
+  font-size: 1.4rem; font-weight: 800;
+  letter-spacing: 0.04em; color: var(--text);
+}
+.logo-title em { font-style: normal; color: var(--cyan); }
+.logo-sub {
+  font-size: 0.6rem; color: var(--text2);
+  letter-spacing: 0.18em; text-transform: uppercase;
+  margin-top: 5px;
+}
+
+/* Status bar */
+.status-bar {
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  background: rgba(16,185,129,0.06);
+  border: 1px solid rgba(16,185,129,0.18);
+  border-radius: 20px; padding: 5px 14px;
+  margin-top: 10px; margin-bottom: 4px;
+}
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--green); box-shadow: 0 0 8px var(--green);
+  animation: pulse 2s ease-in-out infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:.5;transform:scale(1.4)} }
+.status-text { font-size: 0.62rem; color: var(--green); letter-spacing: 0.1em; font-weight: 700; }
+
+/* ── FORM ── */
+.form-label {
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.14em;
+  color: var(--text2); text-transform: uppercase; margin-bottom: 7px;
+  display: flex; align-items: center; gap: 7px;
+}
+.form-label svg { opacity: 0.5; }
+
+.input-wrap {
+  position: relative; margin-bottom: 18px;
+}
+.input-wrap input {
+  width: 100%;
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 10px;
+  padding: 12px 44px 12px 16px;
+  color: var(--text);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s;
+  font-family: inherit;
+}
+.input-wrap input::placeholder { color: var(--text3); }
+.input-wrap input:focus {
+  border-color: var(--cyan-dim);
+  box-shadow: 0 0 0 3px rgba(34,211,238,0.08), 0 0 16px rgba(34,211,238,0.06);
+}
+.input-wrap input.error {
+  border-color: var(--red);
+  box-shadow: 0 0 0 3px rgba(239,68,68,0.08);
+  animation: shake 0.4s ease;
+}
+@keyframes shake {
+  0%,100%{ transform:translateX(0) }
+  20%    { transform:translateX(-6px) }
+  40%    { transform:translateX(6px) }
+  60%    { transform:translateX(-4px) }
+  80%    { transform:translateX(3px) }
+}
+
+.input-icon {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  color: var(--text2); font-size: 0.85rem; pointer-events: none;
+}
+.toggle-pw {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  color: var(--text2); font-size: 0.85rem; cursor: pointer;
+  background: none; border: none; padding: 4px;
+  transition: color 0.2s;
+}
+.toggle-pw:hover { color: var(--cyan); }
+
+/* ── ERROR MSG ── */
+.err-msg {
+  display: none;
+  font-size: 0.72rem; color: #f87171;
+  background: rgba(239,68,68,0.08);
+  border: 1px solid rgba(239,68,68,0.25);
+  border-radius: 7px; padding: 9px 13px;
+  margin-bottom: 16px;
+  text-align: center;
+}
+.err-msg.show { display: block; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+
+/* ── ATTEMPTS ── */
+.attempts-info {
+  font-size: 0.62rem; color: var(--text3);
+  text-align: center; margin-bottom: 14px;
+  min-height: 14px; transition: color 0.3s;
+}
+.attempts-info.warn { color: var(--red); }
+
+/* ── SUBMIT BTN ── */
+.btn-login {
+  width: 100%;
+  padding: 14px;
+  background: linear-gradient(135deg, var(--blue-dim), var(--cyan-dim));
+  border: none; border-radius: 10px;
+  color: #fff;
+  font-size: 0.9rem; font-weight: 800;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  cursor: pointer;
+  position: relative; overflow: hidden;
+  transition: opacity 0.2s, transform 0.15s, box-shadow 0.3s;
+  box-shadow: 0 4px 24px rgba(37,99,235,0.3);
+}
+.btn-login::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,0.08), transparent);
+}
+.btn-login:hover:not(:disabled) {
+  opacity: 0.9; transform: translateY(-1px);
+  box-shadow: 0 8px 32px rgba(37,99,235,0.45);
+}
+.btn-login:active:not(:disabled) { transform: translateY(0); }
+.btn-login:disabled {
+  opacity: 0.4; cursor: not-allowed;
+  background: var(--border2);
+  box-shadow: none;
+}
+.btn-login.loading { pointer-events: none; }
+.btn-login .btn-inner { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.spinner {
+  display: none;
+  width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to{ transform: rotate(360deg) } }
+.btn-login.loading .spinner { display: block; }
+.btn-login.loading .btn-text { opacity: 0.7; }
+
+/* ── LOCKOUT ── */
+.lockout-screen {
+  display: none;
+  text-align: center; padding: 20px 0;
+}
+.lockout-screen.show { display: block; }
+.lockout-icon { font-size: 3rem; margin-bottom: 12px; }
+.lockout-title { font-size: 1rem; font-weight: 800; color: var(--red); margin-bottom: 6px; }
+.lockout-sub { font-size: 0.75rem; color: var(--text2); line-height: 1.6; }
+.lockout-timer {
+  font-size: 2rem; font-weight: 800; color: var(--cyan);
+  font-family: 'Courier New', monospace; margin: 16px 0;
+  text-shadow: 0 0 20px rgba(34,211,238,0.4);
+}
+.lockout-bar-wrap {
+  background: var(--bg3); border-radius: 4px; height: 4px; overflow: hidden;
+  border: 1px solid var(--border2);
+}
+.lockout-bar {
+  height: 100%; background: linear-gradient(90deg, var(--blue), var(--cyan));
+  border-radius: 4px;
+  transition: width 1s linear;
+  box-shadow: 0 0 8px var(--cyan);
+}
+
+/* ── FOOTER ── */
+.card-footer {
+  margin-top: 24px; padding-top: 18px;
+  border-top: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.footer-info {
+  font-size: 0.6rem; color: var(--text3);
+  line-height: 1.6;
+}
+.footer-info strong { color: var(--text2); }
+.security-badge {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 0.58rem; color: var(--cyan-dim);
+  background: rgba(34,211,238,0.05);
+  border: 1px solid rgba(34,211,238,0.12);
+  border-radius: 20px; padding: 4px 10px;
+}
+
+/* ── SUCCESS OVERLAY ── */
+.success-overlay {
+  display: none;
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(2,6,15,0.9);
+  align-items: center; justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+  backdrop-filter: blur(10px);
+}
+.success-overlay.show { display: flex; animation: fadeIn 0.3s ease; }
+.success-icon {
+  font-size: 4rem;
+  animation: popIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+}
+@keyframes popIn { from{transform:scale(0)} to{transform:scale(1)} }
+.success-title {
+  font-size: 1.3rem; font-weight: 800; color: var(--green);
+  letter-spacing: 0.06em;
+}
+.success-sub { font-size: 0.78rem; color: var(--text2); }
+.progress-bar-wrap {
+  width: 220px; height: 3px;
+  background: var(--border);
+  border-radius: 2px; overflow: hidden;
+}
+.progress-bar {
+  height: 100%; background: linear-gradient(90deg, var(--blue), var(--cyan));
+  border-radius: 2px;
+  animation: fillBar 1.5s ease forwards;
+  box-shadow: 0 0 8px var(--cyan);
+}
+@keyframes fillBar { from{width:0%} to{width:100%} }
+
+/* ── ROLE BADGES ── */
+.role-hints {
+  display: flex; gap: 8px; margin-bottom: 20px; justify-content: center;
+}
+.role-badge {
+  display: flex; align-items: center; gap: 6px;
+  padding: 6px 13px; border-radius: 20px;
+  font-size: 0.6rem; font-weight: 700; letter-spacing: 0.1em;
+  cursor: pointer; transition: all .2s; border: 1px solid transparent;
+  user-select: none;
+}
+.role-badge.admin {
+  background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.25);
+  color: #fca5a5;
+}
+.role-badge.admin:hover { background: rgba(239,68,68,0.18); }
+.role-badge.guest {
+  background: rgba(34,211,238,0.08); border-color: rgba(34,211,238,0.25);
+  color: var(--cyan);
+}
+.role-badge.guest:hover { background: rgba(34,211,238,0.18); }
+.role-dot { width:6px;height:6px;border-radius:50%; flex-shrink:0; }
+.role-badge.admin .role-dot { background:#ef4444; box-shadow:0 0 6px #ef4444; }
+.role-badge.guest .role-dot { background:var(--cyan); box-shadow:0 0 6px var(--cyan); }
+
+/* Role tooltip khi hover badge */
+.role-badge[title]:hover::after {
+  content: attr(title);
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  background: var(--bg3); border: 1px solid var(--border2);
+  border-radius: 8px; padding: 6px 10px;
+  font-size: 0.6rem; color: var(--text2); white-space: nowrap;
+  pointer-events: none; z-index: 99;
+}
+
+/* Success overlay hiện role */
+.success-role {
+  font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em;
+  padding: 4px 14px; border-radius: 12px; margin-top: 4px;
+}
+.success-role.admin { background: rgba(239,68,68,.12); color:#fca5a5; border:1px solid rgba(239,68,68,.3); }
+.success-role.guest { background: rgba(34,211,238,.1); color:var(--cyan); border:1px solid rgba(34,211,238,.25); }
+</style>
+</head>
+<body>
+
+<!-- Background -->
+<div class="bg-canvas">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+<div class="scan-line"></div>
+
+<!-- SUCCESS OVERLAY -->
+<div class="success-overlay" id="successOverlay">
+  <div class="success-icon">✅</div>
+  <div class="success-title">XÁC THỰC THÀNH CÔNG</div>
+  <div id="successRoleBadge" class="success-role" style="display:none"></div>
+  <div class="success-sub">Đang chuyển hướng vào hệ thống...</div>
+  <div class="progress-bar-wrap"><div class="progress-bar"></div></div>
+</div>
+
+<!-- CARD -->
+<div class="card-wrap">
+  <div class="card">
+    <div class="corner-tl"></div>
+
+    <!-- Logo -->
+    <div class="logo-wrap">
+      <div class="logo-hex">🏠</div>
+      <div class="logo-title">Nhà <em>Thông Minh</em></div>
+      <div class="logo-sub">Smart Home · Security Access</div>
+      <div class="status-bar" style="margin-top:12px">
+        <div class="status-dot"></div>
+        <span class="status-text">HỆ THỐNG ĐANG HOẠT ĐỘNG</span>
+      </div>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <div id="loginForm">
+
+      <div id="errMsg" class="err-msg">
+        🔒 Tên đăng nhập hoặc mật khẩu không đúng.
+      </div>
+
+      <div id="attemptsInfo" class="attempts-info"></div>
+
+      <!-- Role hints -->
+      <div class="role-hints">
+        <div class="role-badge admin" title="Toàn quyền điều khiển hệ thống" onclick="fillAdmin()">
+          <div class="role-dot"></div> 👑 ADMIN
+        </div>
+        <div class="role-badge guest" title="Chỉ xem, không điều khiển được" onclick="fillGuest()">
+          <div class="role-dot"></div> 👁 GUEST
+        </div>
+      </div>
+
+      <!-- Username -->
+      <div class="form-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+        Tên đăng nhập
+      </div>
+      <div class="input-wrap">
+        <input type="text" id="usernameInput"
+          placeholder="Nhập tên đăng nhập..."
+          autocomplete="username"
+          onkeydown="if(event.key==='Enter')focusPw()">
+        <span class="input-icon">👤</span>
+      </div>
+
+      <!-- Password -->
+      <div class="form-label">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        Mật khẩu
+      </div>
+      <div class="input-wrap">
+        <input type="password" id="passwordInput"
+          placeholder="Nhập mật khẩu..."
+          autocomplete="current-password"
+          onkeydown="if(event.key==='Enter')doLogin()">
+        <button class="toggle-pw" onclick="togglePw()" title="Hiện/ẩn mật khẩu">👁</button>
+      </div>
+
+      <button class="btn-login" id="loginBtn" onclick="doLogin()">
+        <div class="btn-inner">
+          <div class="spinner" id="spinner"></div>
+          <span class="btn-text" id="btnText">🔓 ĐĂNG NHẬP</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- LOCKOUT SCREEN -->
+    <div class="lockout-screen" id="lockoutScreen">
+      <div class="lockout-icon">🔐</div>
+      <div class="lockout-title">TÀI KHOẢN TẠM KHÓA</div>
+      <div class="lockout-sub">Đăng nhập sai quá nhiều lần.<br>Vui lòng thử lại sau:</div>
+      <div class="lockout-timer" id="lockoutTimer">00:30</div>
+      <div class="lockout-bar-wrap">
+        <div class="lockout-bar" id="lockoutBar" style="width:100%"></div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="card-footer">
+      <div class="footer-info">
+        <div><strong>v3.0</strong> · Nhà Thông Minh Dashboard</div>
+        <div>ESP32 · Arduino · IoT System</div>
+      </div>
+      <div class="security-badge">
+        🔒 SECURED
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ════════════════════════════════════════════════════
+   CREDENTIALS + PHÂN QUYỀN
+   role: 'admin' → toàn quyền điều khiển
+   role: 'guest' → chỉ xem, không điều khiển
+════════════════════════════════════════════════════ */
+const API_SERVER = 'http://localhost:5000';
+
+/* Trang đích sau đăng nhập */
+const REDIRECT_ADMIN = 'control_FIXED.html';
+const REDIRECT_GUEST = 'monitor_ai.html'; // Guest chỉ xem giám sát
+
+/* Khoá sau N lần sai */
+const MAX_ATTEMPTS = 5;
+const LOCKOUT_SEC  = 30;
+
+/* ════════════════════════════════════════════════════ */
+let attempts  = 0;
+let isLocked  = false;
+let lockTimer = null;
+let lockRemain = LOCKOUT_SEC;
+
+/* Điền nhanh tên đăng nhập khi click badge */
+function fillAdmin() {
+  document.getElementById('usernameInput').value = 'admin';
+  document.getElementById('passwordInput').focus();
+}
+function fillGuest() {
+  document.getElementById('usernameInput').value = 'guest';
+  document.getElementById('passwordInput').focus();
+}
+
+function togglePw() {
+  const inp = document.getElementById('passwordInput');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function focusPw() { document.getElementById('passwordInput').focus(); }
+
+function doLogin() {
+  if (isLocked) return;
+
+  const btn = document.getElementById('loginBtn');
+  const un  = document.getElementById('usernameInput').value.trim().toLowerCase();
+  const pw  = document.getElementById('passwordInput').value;
+
+  document.getElementById('usernameInput').classList.remove('error');
+  document.getElementById('passwordInput').classList.remove('error');
+  document.getElementById('errMsg').classList.remove('show');
+
+  if (!un) { shake('usernameInput'); return; }
+  if (!pw) { shake('passwordInput'); return; }
+
+  btn.classList.add('loading');
+  btn.disabled = true;
+
+  (async () => {
+    try {
+      const res = await fetch(API_SERVER + '/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: un, password: pw })
+      });
+      const data = await res.json();
+
+      if (res.ok && data.ok && data.token) {
+        onSuccess({
+          username: data.user.username,
+          role: data.user.role,
+          display: data.user.ho_ten,
+          token: data.token
+        });
+        return;
+      }
+
+      btn.classList.remove('loading');
+      btn.disabled = false;
+
+      if (res.status === 429) {
+        const sec = data.retry_after || LOCKOUT_SEC;
+        document.getElementById('errMsg').textContent =
+          data.msg || `Quá nhiều lần thử. Chờ ${sec} giây.`;
+        document.getElementById('errMsg').classList.add('show');
+        startLockout(Math.min(sec, LOCKOUT_SEC));
+        return;
+      }
+
+      attempts++;
+      shake('usernameInput');
+      shake('passwordInput');
+      document.getElementById('errMsg').textContent =
+        data.msg || 'Sai tên đăng nhập hoặc mật khẩu';
+      document.getElementById('errMsg').classList.add('show');
+      updateAttempts();
+      if (attempts >= MAX_ATTEMPTS) startLockout();
+    } catch {
+      btn.classList.remove('loading');
+      btn.disabled = false;
+      document.getElementById('errMsg').textContent =
+        'Không kết nối được server. Chạy: python server.py';
+      document.getElementById('errMsg').classList.add('show');
+    }
+  })();
+}
+
+function shake(id) {
+  const el = document.getElementById(id);
+  el.classList.remove('error');
+  void el.offsetWidth;
+  el.classList.add('error');
+}
+
+function updateAttempts() {
+  const remaining = MAX_ATTEMPTS - attempts;
+  const el = document.getElementById('attemptsInfo');
+  if (attempts === 0) { el.textContent = ''; el.className = 'attempts-info'; return; }
+  el.textContent = `⚠ Còn ${remaining} lần thử trước khi bị khoá tạm thời.`;
+  el.className = 'attempts-info' + (remaining <= 2 ? ' warn' : '');
+}
+
+function onSuccess(user) {
+  // Hiện badge role trên overlay
+  const badge = document.getElementById('successRoleBadge');
+  badge.style.display = 'block';
+  if (user.role === 'admin') {
+    badge.textContent = '👑 ADMIN · Toàn quyền điều khiển';
+    badge.className = 'success-role admin';
+  } else {
+    badge.textContent = '👁 GUEST · Chỉ xem';
+    badge.className = 'success-role guest';
+  }
+
+  document.getElementById('successOverlay').classList.add('show');
+
+  sessionStorage.setItem('smarthome_auth', '1');
+  sessionStorage.setItem('smarthome_user', user.display);
+  sessionStorage.setItem('smarthome_role', user.role);
+  sessionStorage.setItem('smarthome_token', user.token);
+
+  const dest = user.role === 'admin' ? REDIRECT_ADMIN : REDIRECT_GUEST;
+  setTimeout(() => { window.location.href = dest; }, 1700);
+}
+
+function startLockout(seconds) {
+  isLocked = true;
+  lockRemain = seconds || LOCKOUT_SEC;
+  document.getElementById('loginForm').style.display = 'none';
+  document.getElementById('lockoutScreen').classList.add('show');
+  document.getElementById('loginBtn').disabled = true;
+  updateLockoutUI();
+  lockTimer = setInterval(() => {
+    lockRemain--;
+    updateLockoutUI();
+    if (lockRemain <= 0) { clearInterval(lockTimer); endLockout(); }
+  }, 1000);
+}
+
+function updateLockoutUI() {
+  const m = String(Math.floor(lockRemain / 60)).padStart(2,'0');
+  const s = String(lockRemain % 60).padStart(2,'0');
+  document.getElementById('lockoutTimer').textContent = m + ':' + s;
+  document.getElementById('lockoutBar').style.width = (lockRemain / LOCKOUT_SEC * 100) + '%';
+}
+
+function endLockout() {
+  isLocked = false; attempts = 0;
+  document.getElementById('loginForm').style.display = 'block';
+  document.getElementById('lockoutScreen').classList.remove('show');
+  document.getElementById('loginBtn').disabled = false;
+  document.getElementById('errMsg').classList.remove('show');
+  document.getElementById('attemptsInfo').textContent = '';
+  document.getElementById('attemptsInfo').className = 'attempts-info';
+  document.getElementById('usernameInput').focus();
+}
+
+window.addEventListener('load', () => { document.getElementById('usernameInput').focus(); });
+</script>
+</body>
+</html>

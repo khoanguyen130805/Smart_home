@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nhà Thông Minh · Đăng ký khuôn mặt</title>
+<style>
+:root{--bg:#03070f;--bg2:#0c1526;--border:#162440;--cyan:#22d3ee;--green:#10b981;--red:#ef4444;--text:#e2e8f0;--text2:#64748b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Segoe UI',sans-serif;min-height:100vh;padding:24px}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:1.2rem;margin-bottom:6px}
+.sub{color:var(--text2);font-size:.78rem;margin-bottom:20px}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:14px}
+label{font-size:.65rem;color:var(--text2);letter-spacing:.08em;display:block;margin-bottom:6px}
+input{background:#111f36;border:1px solid var(--border);color:var(--text);border-radius:8px;padding:10px;width:100%;font-size:.85rem;margin-bottom:12px}
+.btn{padding:10px 16px;border-radius:8px;border:none;font-weight:800;font-size:.75rem;cursor:pointer;margin-right:8px;margin-top:4px}
+.btn-primary{background:linear-gradient(135deg,#3b82f6,#0891b2);color:#fff}
+.btn-green{background:rgba(16,185,129,.2);color:var(--green);border:1px solid rgba(16,185,129,.4)}
+.btn-red{background:rgba(239,68,68,.15);color:var(--red);border:1px solid rgba(239,68,68,.35)}
+.progress{height:8px;background:#111f36;border-radius:4px;overflow:hidden;margin:12px 0}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--cyan),var(--green));transition:width .3s}
+.log{font-family:'Courier New',monospace;font-size:.68rem;color:var(--text2);max-height:160px;overflow-y:auto;margin-top:10px}
+.log div{padding:4px 0;border-bottom:1px solid var(--border)}
+.nav{margin-bottom:16px}
+.nav a{color:var(--cyan);font-size:.75rem;margin-right:14px}
+.user-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.user-item{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:#111f36;border-radius:8px;font-size:.75rem}
+.badge{padding:2px 8px;border-radius:10px;font-size:.6rem;font-weight:700}
+.badge.ok{background:rgba(16,185,129,.15);color:var(--green)}
+.badge.wait{background:rgba(245,158,11,.15);color:#f59e0b}
+</style>
+</head>
+<body>
+<script>if(!sessionStorage.getItem('smarthome_auth'))location.replace('login.html')</script>
+<div class="wrap">
+  <div class="nav">
+    <a href="control_FIXED.html">⚡ Điều khiển</a>
+    <a href="members.html">👑 Thành viên</a>
+  </div>
+  <h1>🔐 Đăng ký khuôn mặt · Mở cửa chính</h1>
+  <p class="sub">Hệ thống chụp <strong>50 ảnh</strong> khuôn mặt để so sánh. Khi khớp → tự mở cửa chính qua ESP32.</p>
+
+  <div class="card">
+    <label>HỌ TÊN NGƯỜI ĐĂNG KÝ</label>
+    <input id="faceName" placeholder="Ví dụ: Lý, Admin...">
+    <label>IP ESP32 CHÍNH (mở cửa)</label>
+    <input id="espIp" value="">
+    <button class="btn btn-primary" onclick="registerFull()">📸 ĐĂNG KÝ 50 ẢNH</button>
+    <button class="btn btn-green" onclick="captureBatch(5)">+ Chụp thêm 5 ảnh</button>
+    <button class="btn btn-green" onclick="startWatch()">▶ Bật nhận diện tự động</button>
+    <button class="btn btn-red" onclick="stopWatch()">⏹ Dừng</button>
+    <div class="progress"><div class="progress-bar" id="progBar" style="width:0%"></div></div>
+    <div id="progText" style="font-size:.75rem;color:var(--cyan)">0 / 50 ảnh</div>
+    <div class="log" id="logBox"></div>
+  </div>
+
+  <div class="card">
+    <strong style="font-size:.8rem">👥 Đã đăng ký</strong>
+    <div class="user-list" id="userList"></div>
+  </div>
+</div>
+<script>
+const API='http://localhost:5000';
+document.getElementById('espIp').value=localStorage.getItem('esp_ip')||'192.168.1.100';
+function log(m){const b=document.getElementById('logBox');const d=document.createElement('div');d.textContent=new Date().toLocaleTimeString('vi-VN')+' · '+m;b.prepend(d)}
+function setProg(n,t=50){document.getElementById('progBar').style.width=(n/t*100)+'%';document.getElementById('progText').textContent=n+' / '+t+' ảnh'}
+async function refreshUsers(){
+  try{
+    const r=await fetch(API+'/api/face/status');const d=await r.json();
+    document.getElementById('userList').innerHTML=(d.users||[]).map(u=>`
+      <div class="user-item"><span>${u.name}</span><span class="badge ${u.ready?'ok':'wait'}">${u.samples}/50</span></div>`).join('')||'<div style="color:var(--text2);font-size:.75rem">Chưa có ai</div>';
+    if(d.users&&d.users[0])setProg(d.users.find(x=>x.name===document.getElementById('faceName').value.trim())?.samples||0);
+    if(d.watch?.running)log('Nhận diện đang chạy · FPS '+d.watch.fps);
+  }catch(e){log('Server Python chưa chạy (python server.py)')}
+}
+async function registerFull(){
+  const name=document.getElementById('faceName').value.trim();
+  if(!name){alert('Nhập họ tên!');return}
+  log('Đang chụp 50 ảnh — nhìn thẳng webcam...');
+  const r=await fetch(API+'/api/face/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,samples:50})});
+  const d=await r.json();log(d.msg||d.message||JSON.stringify(d));setProg(d.total||0);refreshUsers();
+}
+async function captureBatch(n){
+  const name=document.getElementById('faceName').value.trim();
+  if(!name){alert('Nhập họ tên!');return}
+  const r=await fetch(API+'/api/face/capture',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,count:n})});
+  const d=await r.json();log(d.msg);setProg(d.total||0);refreshUsers();
+}
+async function startWatch(){
+  const esp=document.getElementById('espIp').value.trim();
+  localStorage.setItem('esp_ip',esp);
+  const r=await fetch(API+'/api/face/watch/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({esp_ip:esp})});
+  const d=await r.json();log(d.msg);refreshUsers();
+}
+async function stopWatch(){
+  const r=await fetch(API+'/api/face/watch/stop',{method:'POST'});
+  const d=await r.json();log(d.msg);refreshUsers();
+}
+refreshUsers();setInterval(refreshUsers,5000);
+</script>
+</body>
+</html>

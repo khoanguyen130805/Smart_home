@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nhà Thông Minh · Giám sát</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root {
+  --bg:#03070f;--bg2:#070d1a;--bg3:#0c1526;--bg4:#111f36;
+  --border:#162440;--border2:#1e3158;
+  --accent:#3b82f6;--accent2:#60a5fa;
+  --cyan:#22d3ee;--cyan-dim:#0891b2;
+  --green:#10b981;--red:#ef4444;--orange:#f59e0b;--purple:#a78bfa;
+  --text:#e2e8f0;--text2:#64748b;--text3:#334155;
+  --r:12px;--r-sm:8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'Segoe UI',system-ui,-apple-system,sans-serif;font-size:14px;
+  min-height:100vh;
+  background-image:
+    linear-gradient(rgba(34,211,238,.015) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(34,211,238,.015) 1px,transparent 1px);
+  background-size:40px 40px;
+}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:var(--bg2)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px}
+
+/* NAV */
+.nav{position:sticky;top:0;z-index:300;height:62px;display:flex;align-items:center;gap:14px;padding:0 24px;background:rgba(3,7,15,.88);backdrop-filter:blur(24px);border-bottom:1px solid var(--border)}
+.nav-brand{display:flex;align-items:center;gap:11px;flex:1}
+.nav-hexagon{width:36px;height:36px;background:linear-gradient(135deg,#1d4ed8,#0891b2);clip-path:polygon(50% 0%,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%);display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 0 20px rgba(59,130,246,.4)}
+.nav-name{font-size:.95rem;font-weight:800;letter-spacing:.03em}
+.nav-name em{font-style:normal;color:var(--cyan)}
+.nav-sub{font-size:.55rem;color:var(--text3);letter-spacing:.12em;text-transform:uppercase;margin-top:1px}
+.nav-clock{display:flex;flex-direction:column;align-items:center;background:var(--bg3);border:1px solid var(--border2);border-radius:10px;padding:5px 14px;min-width:135px;position:relative;overflow:hidden}
+.nav-clock::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--cyan),transparent)}
+.clock-time{font-size:1.35rem;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.08em;color:var(--cyan);line-height:1;text-shadow:0 0 18px rgba(34,211,238,.5);font-family:'Courier New',monospace}
+.clock-date{font-size:.55rem;color:var(--text2);letter-spacing:.08em;margin-top:2px}
+.clock-seconds{position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,var(--cyan),var(--accent));transition:width 1s linear;box-shadow:0 0 5px var(--cyan)}
+.nav-tabs{display:flex;gap:4px;background:var(--bg3);border:1px solid var(--border2);border-radius:9px;padding:4px}
+.nav-tab{padding:5px 16px;border-radius:6px;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-decoration:none;color:var(--text2);transition:all .2s;white-space:nowrap}
+.nav-tab:hover{color:var(--text);background:var(--bg4)}
+.nav-tab.active{background:linear-gradient(135deg,var(--accent),var(--cyan-dim));color:#fff;box-shadow:0 2px 12px rgba(59,130,246,.3)}
+.nav-ip{display:flex;align-items:center;gap:7px;background:var(--bg3);border:1px solid var(--border2);border-radius:8px;padding:5px 11px}
+.nav-ip input{background:none;border:none;outline:none;color:var(--accent2);font-family:'Courier New',monospace;font-size:.72rem;width:110px}
+.nav-ip-icon{font-size:.72rem;color:var(--text3)}
+.conn-pill{display:flex;align-items:center;gap:6px;background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.3);border-radius:20px;padding:4px 10px;font-size:.62rem;font-weight:700;color:var(--green);letter-spacing:.08em;transition:all .3s}
+.conn-pill.err{background:rgba(239,68,68,.1);border-color:rgba(239,68,68,.3);color:var(--red)}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:pulse 1.8s ease-in-out infinite;flex-shrink:0}
+.live-dot.err{background:var(--red);box-shadow:0 0 8px var(--red);animation:none}
+.btn-logout{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#f87171;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:.65rem;font-weight:700;letter-spacing:.06em;transition:background .2s;white-space:nowrap}
+.btn-logout:hover{background:rgba(239,68,68,.22)}
+
+/* LAYOUT */
+.content{padding:20px 26px 80px;max-width:1400px;margin:0 auto}
+.section-header{display:flex;align-items:center;gap:12px;margin:28px 0 13px}
+.section-eyebrow{font-size:.57rem;font-weight:700;letter-spacing:.2em;color:var(--cyan-dim);text-transform:uppercase;white-space:nowrap}
+.section-line{flex:1;height:1px;background:linear-gradient(90deg,var(--border2),transparent)}
+
+/* CARDS */
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.card-header{padding:13px 17px 11px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.012)}
+.card-title{font-size:.66rem;font-weight:700;letter-spacing:.12em;color:var(--text2);text-transform:uppercase}
+.card-badge{margin-left:auto;font-size:.58rem;font-weight:700;letter-spacing:.06em;padding:3px 9px;border-radius:10px;background:var(--bg4);color:var(--text3);border:1px solid var(--border2)}
+.card-badge.live{background:rgba(16,185,129,.12);color:var(--green);border-color:rgba(16,185,129,.3)}
+.card-body{padding:16px}
+
+/* GRID */
+.main-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.col-full{grid-column:1/-1}
+.three-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* MINI STATS (live values top) */
+.mini-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.mini-stat{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:13px 14px;position:relative;overflow:hidden}
+.mini-stat::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--border2)}
+.mini-stat.c-cyan::before{background:var(--cyan)}
+.mini-stat.c-orange::before{background:var(--orange)}
+.mini-stat.c-green::before{background:var(--green)}
+.mini-stat.c-purple::before{background:var(--purple)}
+.ms-lbl{font-size:.57rem;letter-spacing:.12em;color:var(--text2);text-transform:uppercase;font-weight:600}
+.ms-val{font-size:1.6rem;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums;margin-top:4px}
+.ms-sub{font-size:.6rem;color:var(--text3);margin-top:2px}
+.c-cyan .ms-val{color:var(--cyan)}
+.c-orange .ms-val{color:var(--orange)}
+.c-green .ms-val{color:var(--green)}
+.c-purple .ms-val{color:var(--purple)}
+
+/* CHART */
+.chart-wrap{position:relative;height:190px}
+
+/* GAUGE */
+.gauges-row{display:grid;grid-template-columns:1fr 1fr}
+.gauges-row>div:first-child{border-right:1px solid var(--border)}
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;padding:10px 0 6px}
+.gauge-svg{width:160px;height:100px;overflow:visible}
+.gauge-val{font-size:1.5rem;font-weight:800;margin-top:-2px;text-align:center;font-variant-numeric:tabular-nums}
+.gauge-lbl{font-size:.58rem;color:var(--text2);letter-spacing:.1em;text-align:center;margin-top:2px}
+.gauge-status{font-size:.68rem;font-weight:700;margin-top:5px}
+
+/* TIMELINE */
+.timeline{display:flex;flex-direction:column;gap:8px}
+.tl-row{display:flex;align-items:center;gap:10px}
+.tl-label{font-size:.62rem;color:var(--text2);width:72px;flex-shrink:0;text-align:right;font-weight:600}
+.tl-track{flex:1;height:22px;background:var(--bg4);border-radius:4px;position:relative;overflow:hidden;border:1px solid var(--border)}
+.tl-bar{height:100%;border-radius:3px;position:absolute;top:0;transition:all .4s;display:flex;align-items:center;padding:0 6px;font-size:.55rem;font-weight:700;color:rgba(255,255,255,.85);white-space:nowrap;overflow:hidden}
+.tl-bar.c0{background:rgba(59,130,246,.55)}
+.tl-bar.c1{background:rgba(34,211,238,.55)}
+.tl-bar.c2{background:rgba(167,139,250,.55)}
+.tl-bar.c3{background:rgba(16,185,129,.55)}
+.tl-time-axis{display:flex;padding-left:82px;font-size:.55rem;color:var(--text3);margin-top:4px;justify-content:space-between}
+
+/* SONAR */
+.sonar-meta{display:flex;gap:18px;align-items:flex-end;margin-bottom:14px}
+.sonar-big{font-size:2.5rem;font-weight:800;color:var(--cyan);line-height:1;font-variant-numeric:tabular-nums;text-shadow:0 0 20px rgba(34,211,238,.4)}
+.sonar-unit{font-size:.78rem;color:var(--text2);margin-bottom:5px}
+.sonar-status{font-size:.76rem;color:var(--text2)}
+.sonar-count{font-size:.65rem;color:var(--text3);margin-top:3px}
+.sonar-count span{color:var(--cyan);font-weight:800;font-size:.95rem}
+
+/* DHT */
+.dht-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dht-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:16px;transition:all .3s;position:relative;overflow:hidden}
+.dht-card::after{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--border2)}
+.dht-card.warn::after{background:var(--orange)}
+.dht-card.fire::after{background:var(--red)}
+.dht-card.warn{border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.06)}
+.dht-card.fire{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.08);animation:blink .7s infinite}
+.dht-room{font-size:.57rem;letter-spacing:.15em;color:var(--text2);margin-bottom:7px;font-weight:700}
+.dht-temp{font-size:1.65rem;font-weight:800;color:var(--orange);line-height:1}
+.dht-card.fire .dht-temp{color:var(--red)}
+.dht-humi{font-size:.8rem;color:var(--cyan);margin-top:3px}
+.dht-status{font-size:.63rem;font-weight:700;margin-top:7px;color:var(--text3)}
+.dht-status.ok{color:var(--green)}.dht-status.warn{color:var(--orange)}.dht-status.fire{color:var(--red)}
+.dht-bar{height:3px;background:var(--bg);border-radius:2px;margin-top:9px;overflow:hidden}
+.dht-fill{height:100%;border-radius:2px;background:linear-gradient(90deg,var(--green),var(--orange));transition:width .5s}
+
+/* LOG */
+.log-list{display:flex;flex-direction:column;gap:5px;max-height:200px;overflow-y:auto}
+.log-item{padding:7px 12px;border-radius:5px;background:var(--bg3);border-left:3px solid var(--border2);font-size:.67rem;color:var(--text2);font-family:'Courier New',monospace}
+.log-item.gas{border-color:var(--red);color:#fca5a5}
+.log-item.sound{border-color:var(--orange);color:#fcd34d}
+
+/* UPTIME CARD */
+.uptime-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.uptime-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:13px;text-align:center}
+.uptime-val{font-size:1.3rem;font-weight:800;font-variant-numeric:tabular-nums}
+.uptime-lbl{font-size:.58rem;color:var(--text2);margin-top:3px;letter-spacing:.1em}
+
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(1.4)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+@media(max-width:960px){.main-grid,.three-grid{grid-template-columns:1fr}.mini-stats{grid-template-columns:1fr 1fr}.nav-clock{display:none}}
+@media(max-width:540px){.content{padding:12px 12px 70px}.nav{padding:0 12px;gap:8px}}
+
+/* ===== HEATMAP ===== */
+.heatmap-wrap{overflow-x:auto;padding-bottom:6px}
+.heatmap-table{border-collapse:separate;border-spacing:3px;width:100%}
+.heatmap-table th{font-size:.55rem;color:var(--text3);font-weight:600;letter-spacing:.08em;padding:2px 4px;text-align:center;white-space:nowrap}
+.heatmap-table td{width:28px;height:22px;border-radius:4px;cursor:default;transition:transform .15s,box-shadow .15s;position:relative}
+.heatmap-table td:hover{transform:scale(1.25);z-index:10;box-shadow:0 0 10px rgba(34,211,238,.4)}
+.heatmap-table .row-label{font-size:.6rem;color:var(--text2);font-weight:700;white-space:nowrap;padding-right:8px;text-align:right;width:60px}
+.hm-legend{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:.6rem;color:var(--text3)}
+.hm-legend-cells{display:flex;gap:3px}
+.hm-legend-cell{width:16px;height:16px;border-radius:3px}
+.hm-tooltip{position:fixed;background:var(--bg4);border:1px solid var(--border2);border-radius:8px;padding:7px 11px;font-size:.65rem;color:var(--text);pointer-events:none;z-index:999;display:none;box-shadow:0 4px 20px rgba(0,0,0,.5)}
+
+/* ===== EXPORT SECTION ===== */
+.export-section{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;margin-bottom:14px}
+.export-header{padding:13px 17px 11px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border);background:rgba(255,255,255,.012)}
+.export-body{padding:20px}
+.export-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:640px){.export-grid{grid-template-columns:1fr}}
+
+.export-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:18px;display:flex;flex-direction:column;gap:12px;position:relative;overflow:hidden;transition:border-color .3s}
+.export-card:hover{border-color:var(--border2)}
+.export-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+.export-card.pdf::before{background:linear-gradient(90deg,#ef4444,#f59e0b)}
+.export-card.excel::before{background:linear-gradient(90deg,#10b981,#22d3ee)}
+.export-card-top{display:flex;align-items:flex-start;gap:12px}
+.export-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.3rem;flex-shrink:0}
+.export-card.pdf .export-icon{background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.3)}
+.export-card.excel .export-icon{background:rgba(16,185,129,.15);border:1px solid rgba(16,185,129,.3)}
+.export-info h3{font-size:.75rem;font-weight:800;letter-spacing:.05em;margin-bottom:4px}
+.export-info p{font-size:.62rem;color:var(--text2);line-height:1.5}
+.export-includes{display:flex;flex-wrap:wrap;gap:5px}
+.export-tag{font-size:.55rem;padding:2px 8px;border-radius:6px;background:var(--bg4);color:var(--text2);border:1px solid var(--border2);font-weight:600}
+.export-btn{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:8px;border:none;font-size:.7rem;font-weight:800;letter-spacing:.08em;cursor:pointer;transition:all .25s;width:100%}
+.export-btn.pdf{background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;box-shadow:0 2px 12px rgba(239,68,68,.3)}
+.export-btn.pdf:hover{box-shadow:0 4px 20px rgba(239,68,68,.5);transform:translateY(-1px)}
+.export-btn.excel{background:linear-gradient(135deg,#10b981,#059669);color:#fff;box-shadow:0 2px 12px rgba(16,185,129,.3)}
+.export-btn.excel:hover{box-shadow:0 4px 20px rgba(16,185,129,.5);transform:translateY(-1px)}
+.export-btn:active{transform:translateY(0)}
+.export-btn svg{width:15px;height:15px}
+.export-preview{background:var(--bg4);border:1px solid var(--border);border-radius:8px;padding:10px 12px}
+.export-preview-title{font-size:.57rem;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;font-weight:700;margin-bottom:7px}
+.export-preview-rows{display:flex;flex-direction:column;gap:4px}
+.export-preview-row{display:flex;justify-content:space-between;font-size:.6rem}
+.export-preview-row span:first-child{color:var(--text2)}
+.export-preview-row span:last-child{color:var(--text);font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ===== AI PANEL ===== */
+.ai-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:960px){.ai-grid{grid-template-columns:1fr}}
+
+.ai-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;position:relative}
+.ai-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--cyan))}
+.ai-card.danger::before{background:linear-gradient(90deg,var(--red),var(--orange))}
+.ai-card.energy::before{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.ai-card.habit::before{background:linear-gradient(90deg,var(--purple),var(--accent))}
+
+.ai-header{padding:12px 16px 10px;display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--border)}
+.ai-icon{font-size:1.1rem}
+.ai-title{font-size:.64rem;font-weight:700;letter-spacing:.12em;color:var(--text2);text-transform:uppercase;flex:1}
+.ai-badge{font-size:.55rem;font-weight:700;padding:2px 8px;border-radius:10px;background:rgba(59,130,246,.15);color:var(--accent2);border:1px solid rgba(59,130,246,.3)}
+.ai-badge.alert{background:rgba(239,68,68,.15);color:#fca5a5;border-color:rgba(239,68,68,.3)}
+.ai-badge.ok{background:rgba(16,185,129,.15);color:var(--green);border-color:rgba(16,185,129,.3)}
+
+.ai-body{padding:14px 16px}
+
+/* Anomaly */
+.anomaly-score{display:flex;align-items:flex-end;gap:8px;margin-bottom:10px}
+.anomaly-num{font-size:2.2rem;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--green)}
+.anomaly-num.warn{color:var(--orange)}
+.anomaly-num.danger{color:var(--red)}
+.anomaly-label{font-size:.65rem;color:var(--text2);margin-bottom:4px}
+.anomaly-bar{height:6px;background:var(--bg4);border-radius:4px;overflow:hidden;margin-bottom:10px}
+.anomaly-fill{height:100%;border-radius:4px;background:var(--green);transition:width .6s,background .4s}
+.anomaly-events{display:flex;flex-direction:column;gap:5px;max-height:110px;overflow-y:auto}
+.anomaly-ev{font-size:.62rem;padding:5px 9px;border-radius:5px;background:var(--bg3);border-left:3px solid var(--border2);color:var(--text2);font-family:'Courier New',monospace}
+.anomaly-ev.high{border-color:var(--red);color:#fca5a5;background:rgba(239,68,68,.07)}
+.anomaly-ev.med{border-color:var(--orange);color:#fcd34d;background:rgba(245,158,11,.07)}
+
+/* Energy */
+.energy-kwh{font-size:2rem;font-weight:800;color:var(--green);line-height:1;font-variant-numeric:tabular-nums}
+.energy-sub{font-size:.62rem;color:var(--text2);margin-top:2px;margin-bottom:12px}
+.energy-rooms{display:flex;flex-direction:column;gap:6px}
+.energy-row{display:flex;align-items:center;gap:8px}
+.energy-room-name{font-size:.6rem;color:var(--text2);width:60px;flex-shrink:0}
+.energy-track{flex:1;height:14px;background:var(--bg4);border-radius:3px;overflow:hidden}
+.energy-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--green),var(--cyan));transition:width .5s}
+.energy-val{font-size:.6rem;color:var(--cyan);width:40px;text-align:right;flex-shrink:0;font-weight:700}
+.energy-total-row{display:flex;justify-content:space-between;margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
+.energy-total-lbl{font-size:.6rem;color:var(--text2)}
+.energy-total-val{font-size:.7rem;font-weight:800;color:var(--orange)}
+
+/* Habit */
+.habit-list{display:flex;flex-direction:column;gap:7px}
+.habit-item{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:9px 12px;display:flex;align-items:center;gap:10px;transition:border-color .3s}
+.habit-item.confirmed{border-color:rgba(167,139,250,.4);background:rgba(167,139,250,.05)}
+.habit-icon{font-size:1rem;flex-shrink:0}
+.habit-info{flex:1}
+.habit-desc{font-size:.64rem;color:var(--text);font-weight:600}
+.habit-meta{font-size:.57rem;color:var(--text3);margin-top:2px}
+.habit-conf{font-size:.58rem;font-weight:700;padding:3px 8px;border-radius:8px;background:rgba(167,139,250,.15);color:var(--purple);border:1px solid rgba(167,139,250,.3);white-space:nowrap;cursor:pointer;transition:background .2s}
+.habit-conf:hover{background:rgba(167,139,250,.3)}
+.habit-conf.done{background:rgba(16,185,129,.15);color:var(--green);border-color:rgba(16,185,129,.3);cursor:default}
+.habit-empty{font-size:.65rem;color:var(--text3);text-align:center;padding:20px 0}
+
+/* Intrusion panel */
+.intrusion-box{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-sm);padding:12px;margin-top:10px}
+.intrusion-level{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.intrusion-dot{width:10px;height:10px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);flex-shrink:0}
+.intrusion-dot.med{background:var(--orange);box-shadow:0 0 8px var(--orange)}
+.intrusion-dot.high{background:var(--red);box-shadow:0 0 8px var(--red);animation:pulse 1s infinite}
+.intrusion-lbl{font-size:.65rem;font-weight:700;color:var(--green)}
+.intrusion-lbl.med{color:var(--orange)}
+.intrusion-lbl.high{color:var(--red)}
+.intrusion-desc{font-size:.6rem;color:var(--text2);line-height:1.5}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-hexagon">🏠</div>
+    <div>
+      <div class="nav-name">Nhà <em>Thông Minh</em></div>
+      <div class="nav-sub">Smart Home · Monitor</div>
+    </div>
+  </div>
+  <div class="nav-clock">
+    <div class="clock-time" id="clockTime">00:00:00</div>
+    <div class="clock-date" id="clockDate">--/--/----</div>
+    <div class="clock-seconds" id="clockSecondsBar" style="width:0%"></div>
+  </div>
+  <div class="nav-tabs">
+    <a href="control_FIXED.html"   class="nav-tab">⚡ Điều khiển</a>
+    <a href="monitor_ai.html"      class="nav-tab active">📊 Giám sát</a>
+    <a href="digital_twin_3d.html" class="nav-tab">🏠 Digital Twin</a>
+    <a href="members.html" class="nav-tab">👑 Thành viên</a>
+    <a href="face_register.html" class="nav-tab">🔐 Khuôn mặt</a>
+  </div>
+  <div class="nav-ip">
+    <span class="nav-ip-icon">⚡</span>
+    <input id="ipInput" value="192.168.1.100" placeholder="IP ESP32" onchange="onIpChange()">
+  </div>
+  <div class="nav-ip">
+    <span class="nav-ip-icon">🚪</span>
+    <input id="espCuaIP" value="192.168.1.221" placeholder="IP ESP Cửa" onchange="onEspCuaChange()" style="width:100px">
+  </div>
+  <div class="conn-pill" id="connPill">
+    <div class="live-dot" id="liveDot"></div>
+    <span id="connLabel">ONLINE</span>
+  </div>
+  <button onclick="doLogout()" class="btn-logout">🚪 Xuất</button>
+</nav>
+
+<div class="content">
+
+  <!-- LIVE VALUES -->
+  <div class="section-header">
+    <span class="section-eyebrow">Giá trị realtime</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="mini-stats">
+    <div class="mini-stat c-cyan">
+      <div class="ms-lbl">Khoảng cách cửa</div>
+      <div class="ms-val" id="msDist">-- cm</div>
+      <div class="ms-sub" id="msDistSub">HC-SR04</div>
+    </div>
+    <div class="mini-stat c-orange">
+      <div class="ms-lbl">Nhiệt độ cao nhất</div>
+      <div class="ms-val" id="msTemp">--°C</div>
+      <div class="ms-sub" id="msTempSub">DHT sensor</div>
+    </div>
+    <div class="mini-stat c-green">
+      <div class="ms-lbl">Lượt qua cửa</div>
+      <div class="ms-val" id="msCount">0</div>
+      <div class="ms-sub">Phát hiện hôm nay</div>
+    </div>
+    <div class="mini-stat c-purple">
+      <div class="ms-lbl">Ánh sáng LDR</div>
+      <div class="ms-val" id="msLdr">--</div>
+      <div class="ms-sub" id="msMicSub">Mic: <span id="msMic">--</span></div>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <span class="section-eyebrow">Trạng thái 4 phòng · Realtime</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="mini-stats" id="roomStatusStrip" style="margin-bottom:14px">
+    <div class="mini-stat c-cyan"><div class="ms-lbl">PHÒNG 1</div><div class="ms-val">--</div></div>
+    <div class="mini-stat c-cyan"><div class="ms-lbl">PHÒNG 2</div><div class="ms-val">--</div></div>
+    <div class="mini-stat c-cyan"><div class="ms-lbl">PHÒNG 3</div><div class="ms-val">--</div></div>
+    <div class="mini-stat c-cyan"><div class="ms-lbl">PHÒNG 4</div><div class="ms-val">--</div></div>
+  </div>
+
+  <!-- CHART + GAUGE -->
+  <div class="section-header">
+    <span class="section-eyebrow">Đồ thị cảm biến</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="main-grid">
+
+    <!-- HC-SR04 Chart -->
+    <div class="card">
+      <div class="card-header">
+        <span>📡</span>
+        <span class="card-title">Khoảng cách cửa sau · Realtime</span>
+        <span class="card-badge live">LIVE</span>
+      </div>
+      <div class="card-body">
+        <div class="sonar-meta">
+          <div>
+            <div class="sonar-big" id="sonarBig">--</div>
+            <div class="sonar-unit">cm</div>
+          </div>
+          <div>
+            <div class="sonar-status" id="sonarStatus">Đang đo...</div>
+            <div class="sonar-count">Lượt qua cửa: <span id="sonarCount">0</span></div>
+          </div>
+        </div>
+        <div class="chart-wrap"><canvas id="chartDist"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Gauge Gas + Mic -->
+    <div class="card">
+      <div class="card-header">
+        <span>🔬</span>
+        <span class="card-title">Gauge cảm biến Gas &amp; Mic</span>
+        <span class="card-badge live">LIVE</span>
+      </div>
+      <div class="card-body" style="padding:10px 6px">
+        <div class="gauges-row">
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="-10 0 180 105">
+              <path d="M 10 90 A 70 70 0 0 1 150 90" fill="none" stroke="#162440" stroke-width="14" stroke-linecap="round"/>
+              <path id="gaugeMicArc" d="M 10 90 A 70 70 0 0 1 150 90" fill="none" stroke="#a78bfa" stroke-width="14" stroke-linecap="round"
+                stroke-dasharray="220" stroke-dashoffset="220" style="transition:stroke-dashoffset .6s"/>
+              <text x="80" y="105" text-anchor="middle" fill="#334155" font-size="9">MIC</text>
+              <text x="5"  y="105" text-anchor="middle" fill="#1e3158" font-size="8">0</text>
+              <text x="155" y="105" text-anchor="middle" fill="#1e3158" font-size="8">1023</text>
+            </svg>
+            <div class="gauge-val" id="gaugeNguongMic" style="color:#a78bfa">--</div>
+            <div class="gauge-lbl">NGƯỠNG MIC</div>
+            <div class="gauge-status" id="gaugeStatusMic" style="color:#334155">---</div>
+          </div>
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="-10 0 180 105">
+              <path d="M 10 90 A 70 70 0 0 1 150 90" fill="none" stroke="#162440" stroke-width="14" stroke-linecap="round"/>
+              <path id="gaugeGasArc" d="M 10 90 A 70 70 0 0 1 150 90" fill="none" stroke="#10b981" stroke-width="14" stroke-linecap="round"
+                stroke-dasharray="220" stroke-dashoffset="220" style="transition:stroke-dashoffset .6s"/>
+              <text x="80" y="105" text-anchor="middle" fill="#334155" font-size="9">GAS</text>
+              <text x="5"  y="105" text-anchor="middle" fill="#1e3158" font-size="8">0</text>
+              <text x="155" y="105" text-anchor="middle" fill="#1e3158" font-size="8">MAX</text>
+            </svg>
+            <div class="gauge-val" id="gaugeGasVal" style="color:#10b981">--</div>
+            <div class="gauge-lbl">TRẠNG THÁI GAS</div>
+            <div class="gauge-status" id="gaugeStatusGas" style="color:#334155">---</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TIMELINE -->
+    <div class="card col-full">
+      <div class="card-header">
+        <span>📊</span>
+        <span class="card-title">Timeline hoạt động phòng hôm nay</span>
+        <span class="card-badge" id="tlBadge">0 lần bật</span>
+      </div>
+      <div class="card-body">
+        <div class="timeline" id="timeline"></div>
+        <div class="tl-time-axis">
+          <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- DHT + LOG -->
+  <div class="section-header">
+    <span class="section-eyebrow">Nhiệt độ &amp; Cảnh báo</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="main-grid">
+    <div class="card">
+      <div class="card-header">
+        <span>🌡</span>
+        <span class="card-title">Nhiệt độ · Độ ẩm</span>
+        <span class="card-badge live">LIVE</span>
+      </div>
+      <div class="card-body">
+        <div class="dht-grid" id="dhtGrid">
+          <div class="dht-card"><div class="dht-room">PHÒNG 1 · UNO</div><div class="dht-temp">--°</div><div class="dht-humi">-- %</div><div class="dht-status">Đang đọc...</div><div class="dht-bar"><div class="dht-fill" style="width:0%"></div></div></div>
+          <div class="dht-card"><div class="dht-room">PHÒNG 2 · ESP</div><div class="dht-temp">--°</div><div class="dht-humi">-- %</div><div class="dht-status">Đang đọc...</div><div class="dht-bar"><div class="dht-fill" style="width:0%"></div></div></div>
+          <div class="dht-card"><div class="dht-room">PHÒNG 3 · UNO</div><div class="dht-temp">--°</div><div class="dht-humi">-- %</div><div class="dht-status">Đang đọc...</div><div class="dht-bar"><div class="dht-fill" style="width:0%"></div></div></div>
+          <div class="dht-card"><div class="dht-room">PHÒNG 4 · ESP</div><div class="dht-temp">--°</div><div class="dht-humi">-- %</div><div class="dht-status">Đang đọc...</div><div class="dht-bar"><div class="dht-fill" style="width:0%"></div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span>📋</span>
+        <span class="card-title">Lịch sử cảnh báo</span>
+        <span class="card-badge" id="logBadge">0 sự kiện</span>
+      </div>
+      <div class="card-body" style="padding-top:10px">
+        <div class="log-list" id="alertLog">
+          <div class="log-item">Chưa có sự kiện...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== HEATMAP ===== -->
+  <div class="section-header">
+    <span class="section-eyebrow">🔥 Heatmap · Hoạt động theo giờ</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="card col-full" style="margin-bottom:14px">
+    <div class="card-header">
+      <span>🗓</span>
+      <span class="card-title">Bản đồ nhiệt — Giờ sử dụng từng phòng (7 ngày gần nhất)</span>
+      <span class="card-badge" id="hmBadge">đang tính...</span>
+    </div>
+    <div class="card-body">
+      <div class="heatmap-wrap">
+        <table class="heatmap-table" id="heatmapTable"></table>
+      </div>
+      <div class="hm-legend">
+        <span>Ít</span>
+        <div class="hm-legend-cells">
+          <div class="hm-legend-cell" style="background:#0c1526"></div>
+          <div class="hm-legend-cell" style="background:#0e3a2f"></div>
+          <div class="hm-legend-cell" style="background:#0d5c3a"></div>
+          <div class="hm-legend-cell" style="background:#10b981"></div>
+          <div class="hm-legend-cell" style="background:#34d399"></div>
+        </div>
+        <span>Nhiều</span>
+        <span style="margin-left:16px;color:var(--text3)">· Di chuột lên ô để xem chi tiết</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== EXPORT ===== -->
+  <div class="section-header">
+    <span class="section-eyebrow">📊 Xuất báo cáo</span>
+    <div class="section-line"></div>
+  </div>
+  <div class="export-section">
+    <div class="export-header">
+      <span>📤</span>
+      <span class="card-title">Tải báo cáo — PDF hoặc Excel</span>
+      <span class="card-badge" id="reportDateBadge">hôm nay</span>
+    </div>
+    <div class="export-body">
+      <div class="export-grid">
+
+        <!-- PDF -->
+        <div class="export-card pdf">
+          <div class="export-card-top">
+            <div class="export-icon">📄</div>
+            <div class="export-info">
+              <h3>Báo cáo PDF</h3>
+              <p>Tổng hợp đầy đủ, in được. Bao gồm biểu đồ, bảng số liệu và phân tích AI.</p>
+            </div>
+          </div>
+          <div class="export-includes">
+            <span class="export-tag">🏠 Trạng thái phòng</span>
+            <span class="export-tag">⚡ Tiêu thụ điện</span>
+            <span class="export-tag">🌡 Nhiệt độ</span>
+            <span class="export-tag">🚨 Cảnh báo</span>
+            <span class="export-tag">🤖 AI insights</span>
+            <span class="export-tag">📊 Timeline</span>
+          </div>
+          <div class="export-preview">
+            <div class="export-preview-title">Xem trước nội dung</div>
+            <div class="export-preview-rows" id="pdfPreviewRows">
+              <div class="export-preview-row"><span>Tổng kWh hôm nay</span><span id="prev-kwh">--</span></div>
+              <div class="export-preview-row"><span>Nhiệt độ cao nhất</span><span id="prev-temp">--</span></div>
+              <div class="export-preview-row"><span>Số cảnh báo</span><span id="prev-alerts">--</span></div>
+              <div class="export-preview-row"><span>Lượt qua cửa</span><span id="prev-count">--</span></div>
+            </div>
+          </div>
+          <button class="export-btn pdf" onclick="exportPDF()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 15V3m0 12-4-4m4 4 4-4M2 17l.621 2.485A2 2 0 0 0 4.561 21h14.878a2 2 0 0 0 1.94-1.515L22 17"/></svg>
+            TẢI XUỐNG PDF
+          </button>
+        </div>
+
+        <!-- EXCEL -->
+        <div class="export-card excel">
+          <div class="export-card-top">
+            <div class="export-icon">📊</div>
+            <div class="export-info">
+              <h3>Báo cáo Excel</h3>
+              <p>File .xlsx với nhiều sheet. Có thể lọc, sort và vẽ thêm biểu đồ tùy ý.</p>
+            </div>
+          </div>
+          <div class="export-includes">
+            <span class="export-tag">📋 Sheet: Tổng quan</span>
+            <span class="export-tag">💡 Sheet: Từng phòng</span>
+            <span class="export-tag">🚨 Sheet: Cảnh báo</span>
+            <span class="export-tag">🔥 Sheet: Heatmap</span>
+            <span class="export-tag">🧠 Sheet: AI log</span>
+          </div>
+          <div class="export-preview">
+            <div class="export-preview-title">Cấu trúc file Excel</div>
+            <div class="export-preview-rows">
+              <div class="export-preview-row"><span>Sheet 1 · Tổng quan</span><span style="color:var(--green)">✓</span></div>
+              <div class="export-preview-row"><span>Sheet 2 · Chi tiết phòng</span><span style="color:var(--green)">✓</span></div>
+              <div class="export-preview-row"><span>Sheet 3 · Log cảnh báo</span><span style="color:var(--green)">✓</span></div>
+              <div class="export-preview-row"><span>Sheet 4 · AI bất thường</span><span style="color:var(--green)">✓</span></div>
+            </div>
+          </div>
+          <button class="export-btn excel" onclick="exportExcel()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 15V3m0 12-4-4m4 4 4-4M2 17l.621 2.485A2 2 0 0 0 4.561 21h14.878a2 2 0 0 0 1.94-1.515L22 17"/></svg>
+            TẢI XUỐNG EXCEL
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== AI SECTION ===== -->
+  <div class="section-header">
+    <span class="section-eyebrow">🤖 AI · Phân tích thông minh</span>
+    <div class="section-line"></div>
+  </div>
+
+  <div class="ai-grid">
+
+    <!-- Card 1: Phát hiện bất thường -->
+    <div class="ai-card danger">
+      <div class="ai-header">
+        <span class="ai-icon">🔍</span>
+        <span class="ai-title">Phát hiện bất thường</span>
+        <span class="ai-badge ok" id="anomalyBadge">BÌNH THƯỜNG</span>
+      </div>
+      <div class="ai-body">
+        <div class="anomaly-score">
+          <div class="anomaly-num" id="anomalyScore">0</div>
+          <div class="anomaly-label">điểm nghi ngờ<br><span style="font-size:.55rem;color:var(--text3)">/100 · cập nhật mỗi phút</span></div>
+        </div>
+        <div class="anomaly-bar"><div class="anomaly-fill" id="anomalyFill" style="width:0%"></div></div>
+        <div class="intrusion-box">
+          <div class="intrusion-level">
+            <div class="intrusion-dot" id="intrusionDot"></div>
+            <div class="intrusion-lbl" id="intrusionLbl">AN TOÀN</div>
+          </div>
+          <div class="intrusion-desc" id="intrusionDesc">Không có hoạt động bất thường. Hệ thống giám sát liên tục.</div>
+        </div>
+        <div class="anomaly-events" id="anomalyEvents" style="margin-top:10px">
+          <div class="anomaly-ev">Chưa ghi nhận sự kiện bất thường...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 2: Dự đoán tiêu thụ điện -->
+    <div class="ai-card energy">
+      <div class="ai-header">
+        <span class="ai-icon">⚡</span>
+        <span class="ai-title">Ước tính tiêu thụ điện</span>
+        <span class="ai-badge" id="energyBadge">HÔM NAY</span>
+      </div>
+      <div class="ai-body">
+        <div class="energy-kwh" id="energyKwh">0.000</div>
+        <div class="energy-sub">kWh tiêu thụ hôm nay · ~<span id="energyCost">0</span>đ</div>
+        <div class="energy-rooms" id="energyRooms"></div>
+        <div class="energy-total-row">
+          <span class="energy-total-lbl">Dự báo cuối ngày:</span>
+          <span class="energy-total-val" id="energyForecast">~0.000 kWh</span>
+        </div>
+        <div class="energy-total-row" style="margin-top:4px;padding-top:4px;border-top:none">
+          <span class="energy-total-lbl">So hôm qua:</span>
+          <span class="energy-total-val" id="energyVsYesterday" style="color:var(--cyan)">--</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Card 3: Học thói quen -->
+    <div class="ai-card habit">
+      <div class="ai-header">
+        <span class="ai-icon">🧠</span>
+        <span class="ai-title">Học thói quen tự động</span>
+        <span class="ai-badge" id="habitBadge">0 pattern</span>
+      </div>
+      <div class="ai-body">
+        <div class="habit-list" id="habitList">
+          <div class="habit-empty">Đang học thói quen...<br><span style="font-size:.55rem">Cần ≥3 ngày dữ liệu</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div><!-- /content -->
+
+<script>
+/* AUTH GUARD */
+(function(){if(!sessionStorage.getItem('smarthome_auth'))window.location.replace('login.html')})();
+
+const DAYS_VI=['Chủ nhật','Thứ hai','Thứ ba','Thứ tư','Thứ năm','Thứ sáu','Thứ bảy'];
+const ROOM_NAMES=['Phòng 1','Phòng 2','Phòng 3','Phòng 4'];
+let ESP_IP=localStorage.getItem('esp_ip')||'192.168.1.100';
+let ESP_CUA_IP=localStorage.getItem('esp_cua_ip')||'192.168.1.221';
+document.getElementById('ipInput').value=ESP_IP;
+document.getElementById('espCuaIP').value=ESP_CUA_IP;
+function onIpChange(){ESP_IP=document.getElementById('ipInput').value.trim();localStorage.setItem('esp_ip',ESP_IP)}
+function onEspCuaChange(){ESP_CUA_IP=document.getElementById('espCuaIP').value.trim();localStorage.setItem('esp_cua_ip',ESP_CUA_IP)}
+function apiUrl(p){return 'http://'+ESP_IP+p}
+
+/* CLOCK */
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clockTime').textContent=
+    [n.getHours(),n.getMinutes(),n.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');
+  document.getElementById('clockDate').textContent=
+    DAYS_VI[n.getDay()]+' · '+String(n.getDate()).padStart(2,'0')+'/'+String(n.getMonth()+1).padStart(2,'0')+'/'+n.getFullYear();
+  document.getElementById('clockSecondsBar').style.width=(n.getSeconds()/59*100)+'%';
+}
+setInterval(updateClock,1000);updateClock();
+
+/* CHART */
+const MAX_PTS=60;
+const distL=[],distD=[];
+const ctx=document.getElementById('chartDist').getContext('2d');
+const chartDist=new Chart(ctx,{
+  type:'line',
+  data:{labels:distL,datasets:[{label:'cm',data:distD,borderColor:'#22d3ee',borderWidth:1.5,backgroundColor:'rgba(34,211,238,.06)',fill:true,tension:.35,pointRadius:0,pointHoverRadius:4}]},
+  options:{responsive:true,maintainAspectRatio:false,animation:false,
+    plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false,callbacks:{label:c=>c.parsed.y.toFixed(1)+' cm'}}},
+    scales:{
+      x:{ticks:{color:'#334155',maxTicksLimit:6,font:{size:10}},grid:{color:'#0c1526'}},
+      y:{min:0,max:300,ticks:{color:'#334155',font:{size:10},callback:v=>v+'cm'},grid:{color:'#162440'}}
+    }
+  }
+});
+function pushDist(val){
+  const n=new Date();
+  distL.push([n.getHours(),n.getMinutes(),n.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':'));
+  distD.push(val<0?null:val);
+  if(distL.length>MAX_PTS){distL.shift();distD.shift()}
+  chartDist.update('none');
+}
+
+/* GAUGE */
+function setGaugeArc(arc,pct){arc.style.strokeDashoffset=220-pct*220}
+function updateGaugeMic(nguong){
+  const arc=document.getElementById('gaugeMicArc');
+  const pct=Math.min(nguong/1023,1);
+  setGaugeArc(arc,pct);
+  const clr=pct>.7?'#ef4444':pct>.4?'#f59e0b':'#a78bfa';
+  arc.style.stroke=clr;
+  document.getElementById('gaugeNguongMic').textContent=nguong;
+  document.getElementById('gaugeNguongMic').style.color=clr;
+  document.getElementById('gaugeStatusMic').textContent=pct>.7?'⚠ Ngưỡng cao':pct>.4?'Trung bình':'✔ Thấp – an toàn';
+  document.getElementById('gaugeStatusMic').style.color=clr;
+}
+function updateGaugeGas(hasGas){
+  const arc=document.getElementById('gaugeGasArc');
+  setGaugeArc(arc,hasGas?1:.08);
+  const clr=hasGas?'#ef4444':'#10b981';
+  arc.style.stroke=clr;
+  document.getElementById('gaugeGasVal').textContent=hasGas?'PHÁT HIỆN':'BÌNH THƯỜNG';
+  document.getElementById('gaugeGasVal').style.color=clr;
+  document.getElementById('gaugeStatusGas').textContent=hasGas?'🔴 CÓ GAS!':'🟢 An toàn';
+  document.getElementById('gaugeStatusGas').style.color=clr;
+}
+
+/* TIMELINE */
+const tlEvents=[[],[],[],[]];
+const tlRoomOn=[false,false,false,false];
+function updateTimeline(rooms){
+  const nowMs=Date.now();
+  rooms.forEach((r,i)=>{
+    if(r.on&&!tlRoomOn[i]){tlEvents[i].push({start:nowMs,end:null});tlRoomOn[i]=true}
+    if(!r.on&&tlRoomOn[i]){const ev=tlEvents[i][tlEvents[i].length-1];if(ev&&ev.end===null)ev.end=nowMs;tlRoomOn[i]=false}
+  });
+  const windowMs=Math.min(Math.max(nowMs-performance.timeOrigin,1),24*3600*1000);
+  const windowStart=nowMs-windowMs;
+  let total=0;
+  const html=ROOM_NAMES.map((name,i)=>{
+    const bars=tlEvents[i].map(ev=>{
+      const s=Math.max(ev.start,windowStart),e=ev.end?Math.min(ev.end,nowMs):nowMs;
+      if(e<=s)return'';
+      const left=((s-windowStart)/windowMs*100).toFixed(2);
+      const width=Math.max((e-s)/windowMs*100,.5).toFixed(2);
+      total++;
+      return`<div class="tl-bar c${i}" style="left:${left}%;width:${width}%">${width>4?'BẬT':''}</div>`;
+    }).join('');
+    return`<div class="tl-row"><div class="tl-label">${name}</div><div class="tl-track">${bars}</div></div>`;
+  }).join('');
+  document.getElementById('timeline').innerHTML=html;
+  document.getElementById('tlBadge').textContent=total+' lần bật hôm nay';
+}
+
+/* MAIN SYNC */
+let nguongCua=80;
+// sync() đầy đủ ở phía dưới (dòng Patch sync)
+
+
+async function syncDHT(){
+  // dhtData[0..3] = P1,P2,P3,P4
+  let dhtData = [{valid:false},{valid:false},{valid:false},{valid:false}];
+
+  // Lấy P2 và P4 từ ESP chính (/dht_all)
+  try{
+    const res=await fetch(apiUrl('/dht_all'),{signal:AbortSignal.timeout(3000),cache:'no-store'});
+    const arr=await res.json();
+    if(arr[1]) dhtData[1]=arr[1]; // P2
+    if(arr[3]) dhtData[3]=arr[3]; // P4
+  }catch(e){}
+
+  // Lấy P1 và P3 từ ESP cửa (/dht_uno)
+  // ESP cửa parse DHT:t1,h1,t3,h3 từ UNO rồi trả JSON
+  try{
+    const espCuaIP = ESP_CUA_IP;
+    const res2=await fetch(`http://${espCuaIP}/dht_uno`,{signal:AbortSignal.timeout(3000),cache:'no-store'});
+    const d=await res2.json();
+    // {p1:{temp,humi,valid}, p3:{temp,humi,valid}}
+    if(d.p1) dhtData[0]={temp:d.p1.temp,humi:d.p1.humi,valid:d.p1.valid};
+    if(d.p3) dhtData[2]={temp:d.p3.temp,humi:d.p3.humi,valid:d.p3.valid};
+  }catch(e){}
+
+  // Cập nhật max temp
+  let maxTemp=-99;
+  dhtData.forEach(d=>{if(d&&d.valid&&d.temp>maxTemp)maxTemp=d.temp;});
+  if(maxTemp>-99){
+    document.getElementById('msTemp').textContent=maxTemp.toFixed(1)+'°C';
+    document.getElementById('msTempSub').textContent=maxTemp>=45?'⚠ Cảnh báo':'DHT · Bình thường';
+    if(typeof _lastDHTTemp!=='undefined') _lastDHTTemp=maxTemp.toFixed(1)+' °C';
+    if(typeof updateExportPreview==='function') updateExportPreview(null,{temp:maxTemp});
+  }
+
+  const sources=['UNO','ESP','UNO','ESP'];
+  document.getElementById('dhtGrid').innerHTML=dhtData.map((d,i)=>{
+    const t=d.temp, h=d.humi, v=d.valid;
+    const lvl=v?(t>=60?'fire':t>=45||h>80?'warn':''):'';
+    const st=v?(t>=60?{text:'🔥 CHÁY! ('+t.toFixed(1)+'°C)',cls:'fire'}
+                    :t>=45?{text:'⚠ Nhiệt độ cao',cls:'warn'}
+                    :h>80?{text:'⚠ Độ ẩm cao',cls:'warn'}
+                    :{text:'✔ Bình thường',cls:'ok'})
+                :{text:'Chờ dữ liệu...',cls:''};
+    const pct=v?Math.min(t/60*100,100):0;
+    return`<div class="dht-card ${lvl}">
+      <div class="dht-room">PHÒNG ${i+1} · ${sources[i]}</div>
+      <div class="dht-temp">${v?t.toFixed(1)+'°':'--°'}</div>
+      <div class="dht-humi">💧 ${v?h.toFixed(0)+' %':'-- %'}</div>
+      <div class="dht-status ${st.cls}">${st.text}</div>
+      <div class="dht-bar"><div class="dht-fill" style="width:${pct}%"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function doLogout(){
+  if(confirm('Đăng xuất?')){
+    sessionStorage.clear();
+    window.location.replace('login.html');
+  }
+}
+
+/* ════════════════════════════════════════════
+   PHÂN QUYỀN ADMIN / GUEST
+   Guest: chỉ xem, toàn bộ nút bị khoá
+════════════════════════════════════════════ */
+const ROLE = sessionStorage.getItem('smarthome_role') || 'guest';
+const USER_DISPLAY = sessionStorage.getItem('smarthome_user') || 'Khách';
+const IS_ADMIN = ROLE === 'admin';
+
+function applyRoleUI() {
+  // Hiện tên + badge role trên nav nếu có phần tử
+  const userEl = document.getElementById('navUser');
+  if (userEl) {
+    userEl.innerHTML = IS_ADMIN
+      ? `👑 <span style="color:#fca5a5">${USER_DISPLAY}</span>`
+      : `👁 <span style="color:var(--cyan)">${USER_DISPLAY} · Chỉ xem</span>`;
+  }
+
+  if (!IS_ADMIN) {
+    // Khoá tất cả nút điều khiển sau khi DOM load
+    setTimeout(() => {
+      // Tìm tất cả button/input không phải toggle password, không phải nav
+      const controls = document.querySelectorAll(
+        'button:not(.toggle-pw):not(#logoutBtn), input[type="range"], input[type="number"], select'
+      );
+      controls.forEach(el => {
+        el.disabled = true;
+        el.style.opacity = '0.38';
+        el.style.cursor = 'not-allowed';
+        el.title = '🔒 Chỉ Admin mới có thể điều khiển';
+      });
+
+      // Banner thông báo Guest ở trên cùng
+      const banner = document.createElement('div');
+      banner.style.cssText = `
+        position:fixed;top:0;left:0;right:0;z-index:9999;
+        background:linear-gradient(90deg,rgba(34,211,238,.12),rgba(59,130,246,.12));
+        border-bottom:1px solid rgba(34,211,238,.25);
+        padding:8px 20px;display:flex;align-items:center;gap:10px;
+        font-size:.65rem;color:var(--cyan);font-weight:700;letter-spacing:.08em;
+      `;
+      banner.innerHTML = `
+        <span>👁</span>
+        <span>CHẾ ĐỘ GUEST · Bạn đang xem ở chế độ chỉ đọc — không thể điều khiển thiết bị</span>
+        <span style="margin-left:auto;opacity:.6">${USER_DISPLAY}</span>
+      `;
+      document.body.prepend(banner);
+
+      // Đẩy content xuống để không bị banner che
+      const content = document.querySelector('.content');
+      if (content) content.style.paddingTop = (parseInt(getComputedStyle(content).paddingTop) + 36) + 'px';
+    }, 300);
+  }
+}
+
+applyRoleUI();
+
+/* ============================================================
+   AI ENGINE
+   ============================================================ */
+
+const AI_KEY = 'smarthome_ai_v1';
+const WATT_PER_ROOM = 12; // ước tính 12W mỗi bóng đèn LED
+
+// Load/save AI state từ localStorage để nhớ qua các session
+function aiLoad() {
+  try { return JSON.parse(localStorage.getItem(AI_KEY)) || aiDefaultState(); }
+  catch(e) { return aiDefaultState(); }
+}
+function aiSave(s) { localStorage.setItem(AI_KEY, JSON.stringify(s)); }
+function aiDefaultState() {
+  return {
+    // Lịch sử bật đèn: { 'YYYY-MM-DD': { r0:[{on:ms,off:ms},...], r1:[], r2:[], r3:[] } }
+    history: {},
+    // Thói quen đã học: [{room, hour, days, count, confirmed}]
+    habits: [],
+    // Tiêu thụ hôm qua (kWh) để so sánh
+    yesterdayKwh: null,
+    // Sự kiện bất thường đã log
+    anomalyLog: []
+  };
+}
+
+let aiState = aiLoad();
+let aiRoomOnSince = [null, null, null, null]; // timestamp khi phòng bắt đầu bật
+
+// ── Hàm chính: cập nhật AI mỗi khi sync() lấy được data ──
+function aiUpdate(d) {
+  if (!d || !d.rooms) return;
+  const now = Date.now();
+  const today = todayKey();
+
+  // Đảm bảo có slot cho ngày hôm nay
+  if (!aiState.history[today]) {
+    aiState.history[today] = { r0:[], r1:[], r2:[], r3:[] };
+  }
+
+  // Ghi lại thời gian bật/tắt từng phòng
+  d.rooms.forEach((r, i) => {
+    const key = 'r' + i;
+    if (r.on && aiRoomOnSince[i] === null) {
+      // Vừa bật
+      aiRoomOnSince[i] = now;
+      aiState.history[today][key].push({ on: now, off: null });
+    }
+    if (!r.on && aiRoomOnSince[i] !== null) {
+      // Vừa tắt
+      const arr = aiState.history[today][key];
+      if (arr.length > 0 && arr[arr.length-1].off === null) {
+        arr[arr.length-1].off = now;
+      }
+      aiRoomOnSince[i] = null;
+    }
+  });
+
+  aiSave(aiState);
+
+  // Chạy các module AI
+  aiUpdateEnergy(today);
+  aiUpdateAnomaly(d, now, today);
+  aiUpdateHabits(today);
+}
+
+/* ── MODULE 1: Tiêu thụ điện ── */
+function aiUpdateEnergy(today) {
+  const dayData = aiState.history[today] || {};
+  const now = Date.now();
+  let totalMs = 0;
+  const roomMs = [0, 0, 0, 0];
+
+  for (let i = 0; i < 4; i++) {
+    const key = 'r' + i;
+    const sessions = dayData[key] || [];
+    let ms = 0;
+    sessions.forEach(s => {
+      const end = s.off || now;
+      ms += Math.max(0, end - s.on);
+    });
+    // Nếu đèn đang bật, thêm thời gian hiện tại
+    if (aiRoomOnSince[i] !== null) ms += now - aiRoomOnSince[i];
+    roomMs[i] = ms;
+    totalMs += ms;
+  }
+
+  const totalHours = totalMs / 3600000;
+  const totalKwh = (WATT_PER_ROOM * 4 * totalHours / 1000); // tổng nếu tất cả bật
+  // Tính chính xác theo từng phòng
+  const exactKwh = roomMs.reduce((sum, ms) => sum + (WATT_PER_ROOM * ms / 3600000 / 1000), 0);
+
+  document.getElementById('energyKwh').textContent = exactKwh.toFixed(3);
+  const cost = Math.round(exactKwh * 3000); // ~3000đ/kWh
+  document.getElementById('energyCost').textContent = cost.toLocaleString('vi-VN');
+
+  // Dự báo cuối ngày
+  const hourNow = new Date().getHours() + new Date().getMinutes()/60;
+  const forecast = hourNow > 0 ? (exactKwh / hourNow * 24).toFixed(3) : '0.000';
+  document.getElementById('energyForecast').textContent = '~' + forecast + ' kWh';
+
+  // So với hôm qua
+  const yd = aiState.yesterdayKwh;
+  if (yd !== null && yd > 0) {
+    const diff = ((exactKwh - yd) / yd * 100).toFixed(0);
+    const el = document.getElementById('energyVsYesterday');
+    el.textContent = (diff > 0 ? '+' : '') + diff + '%';
+    el.style.color = diff > 10 ? 'var(--red)' : diff < -10 ? 'var(--green)' : 'var(--cyan)';
+  }
+
+  // Bars từng phòng
+  const maxMs = Math.max(...roomMs, 1);
+  const ROOM_NAMES_E = ['Phòng 1','Phòng 2','Phòng 3','Phòng 4'];
+  document.getElementById('energyRooms').innerHTML = roomMs.map((ms, i) => {
+    const h = ms / 3600000;
+    const kwh = (WATT_PER_ROOM * h / 1000).toFixed(3);
+    const pct = (ms / maxMs * 100).toFixed(1);
+    return `<div class="energy-row">
+      <div class="energy-room-name">${ROOM_NAMES_E[i]}</div>
+      <div class="energy-track"><div class="energy-fill" style="width:${pct}%"></div></div>
+      <div class="energy-val">${kwh}kWh</div>
+    </div>`;
+  }).join('');
+
+  // Lưu hôm qua lúc 23:59
+  const t = new Date();
+  if (t.getHours() === 23 && t.getMinutes() === 59 && t.getSeconds() < 5) {
+    aiState.yesterdayKwh = exactKwh;
+    aiSave(aiState);
+  }
+}
+
+/* ── MODULE 2: Phát hiện bất thường ── */
+function aiUpdateAnomaly(d, now, today) {
+  const hour = new Date(now).getHours();
+  let score = 0;
+  const events = [];
+
+  // Rule 1: Có người lúc 2h-4h sáng
+  const isDeadOfNight = hour >= 2 && hour < 4;
+  const anyRoomOn = d.rooms && d.rooms.some(r => r.on);
+  if (isDeadOfNight && anyRoomOn) {
+    score += 40;
+    events.push({ text: `⚠ ${hour}:xx - Đèn bật lúc đêm khuya`, lvl: 'med' });
+  }
+
+  // Rule 2: Âm thanh lớn + có người lúc đêm (0h-5h)
+  const isNight = hour >= 0 && hour < 5;
+  const loudSound = (d.nguongMic || 0) > 700;
+  if (isNight && loudSound) {
+    score += 35;
+    events.push({ text: `🔊 ${hour}:xx - Âm thanh lớn ban đêm (${d.nguongMic})`, lvl: 'high' });
+  }
+
+  // Rule 3: 2h-4h sáng + âm thanh + có người = xâm nhập cao
+  if (isDeadOfNight && loudSound && anyRoomOn) {
+    score += 25;
+    events.push({ text: '🚨 Pattern xâm nhập: đêm khuya + âm thanh + chuyển động!', lvl: 'high' });
+  }
+
+  // Rule 4: Gas + đêm khuya
+  if (d.gas && isNight) {
+    score += 30;
+    events.push({ text: `💨 ${hour}:xx - Phát hiện Gas ban đêm!`, lvl: 'high' });
+  }
+
+  // Thêm vào log nếu score > 0
+  if (score > 0 && events.length > 0) {
+    const logEntry = { time: new Date(now).toLocaleTimeString('vi-VN'), events, score };
+    aiState.anomalyLog.unshift(logEntry);
+    if (aiState.anomalyLog.length > 20) aiState.anomalyLog.pop();
+    aiSave(aiState);
+  }
+
+  // Giới hạn score 0-100
+  score = Math.min(score, 100);
+
+  // Cập nhật UI
+  const scoreEl = document.getElementById('anomalyScore');
+  const fillEl = document.getElementById('anomalyFill');
+  const badgeEl = document.getElementById('anomalyBadge');
+  const dotEl = document.getElementById('intrusionDot');
+  const lblEl = document.getElementById('intrusionLbl');
+  const descEl = document.getElementById('intrusionDesc');
+
+  scoreEl.textContent = score;
+  scoreEl.className = 'anomaly-num' + (score >= 60 ? ' danger' : score >= 30 ? ' warn' : '');
+  fillEl.style.width = score + '%';
+  fillEl.style.background = score >= 60 ? 'var(--red)' : score >= 30 ? 'var(--orange)' : 'var(--green)';
+
+  if (score >= 60) {
+    badgeEl.textContent = 'CẢNH BÁO!';
+    badgeEl.className = 'ai-badge alert';
+    dotEl.className = 'intrusion-dot high';
+    lblEl.textContent = 'NGUY CƠ CAO';
+    lblEl.className = 'intrusion-lbl high';
+    descEl.textContent = 'Phát hiện nhiều dấu hiệu bất thường cùng lúc. Kiểm tra ngay!';
+  } else if (score >= 30) {
+    badgeEl.textContent = 'NGHI NGỜ';
+    badgeEl.className = 'ai-badge alert';
+    dotEl.className = 'intrusion-dot med';
+    lblEl.textContent = 'ĐÁNG NGHI';
+    lblEl.className = 'intrusion-lbl med';
+    descEl.textContent = 'Có một số hoạt động bất thường. Đang theo dõi...';
+  } else {
+    badgeEl.textContent = 'BÌNH THƯỜNG';
+    badgeEl.className = 'ai-badge ok';
+    dotEl.className = 'intrusion-dot';
+    lblEl.textContent = 'AN TOÀN';
+    lblEl.className = 'intrusion-lbl';
+    descEl.textContent = 'Không có hoạt động bất thường. Hệ thống giám sát liên tục.';
+  }
+
+  // Log events
+  const allEvents = [];
+  aiState.anomalyLog.slice(0, 5).forEach(entry => {
+    entry.events.forEach(ev => {
+      allEvents.push(`<div class="anomaly-ev ${ev.lvl}">[${entry.time}] ${ev.text}</div>`);
+    });
+  });
+  document.getElementById('anomalyEvents').innerHTML =
+    allEvents.length ? allEvents.join('') : '<div class="anomaly-ev">Chưa ghi nhận sự kiện bất thường...</div>';
+}
+
+/* ── MODULE 3: Học thói quen ── */
+function aiUpdateHabits(today) {
+  const history = aiState.history;
+  const days = Object.keys(history).sort();
+  if (days.length < 2) {
+    document.getElementById('habitList').innerHTML =
+      '<div class="habit-empty">Đang học thói quen...<br><span style="font-size:.55rem">Cần ≥2 ngày dữ liệu (' + days.length + '/2)</span></div>';
+    return;
+  }
+
+  // Phân tích: với mỗi phòng, tìm giờ thường xuyên bật
+  const ROOM_NAMES_H = ['Phòng 1','Phòng 2','Phòng 3','Phòng 4'];
+  const patterns = [];
+
+  for (let room = 0; room < 4; room++) {
+    const key = 'r' + room;
+    // Đếm tần suất bật theo giờ
+    const hourCount = new Array(24).fill(0);
+    days.forEach(d => {
+      const sessions = (history[d] && history[d][key]) || [];
+      sessions.forEach(s => {
+        const h = new Date(s.on).getHours();
+        hourCount[h]++;
+      });
+    });
+
+    // Tìm giờ bật ít nhất 60% số ngày có data
+    hourCount.forEach((cnt, h) => {
+      const freq = cnt / days.length;
+      if (freq >= 0.6 && cnt >= 2) {
+        patterns.push({
+          room,
+          hour: h,
+          freq: Math.round(freq * 100),
+          count: cnt,
+          days: days.length
+        });
+      }
+    });
+  }
+
+  document.getElementById('habitBadge').textContent = patterns.length + ' pattern';
+
+  if (patterns.length === 0) {
+    document.getElementById('habitList').innerHTML =
+      '<div class="habit-empty">Chưa đủ pattern nhất quán.<br><span style="font-size:.55rem">Dùng thêm vài ngày nữa nhé!</span></div>';
+    return;
+  }
+
+  // Render habits
+  const confirmed = aiState.habits || [];
+  document.getElementById('habitList').innerHTML = patterns.slice(0, 5).map((p, idx) => {
+    const isConfirmed = confirmed.some(c => c.room === p.room && c.hour === p.hour);
+    const label = `${ROOM_NAMES_H[p.room]} thường bật lúc ${String(p.hour).padStart(2,'0')}:00`;
+    const meta = `Xảy ra ${p.count}/${p.days} ngày (${p.freq}% tần suất)`;
+    return `<div class="habit-item ${isConfirmed?'confirmed':''}">
+      <div class="habit-icon">${isConfirmed ? '✅' : '💡'}</div>
+      <div class="habit-info">
+        <div class="habit-desc">${label}</div>
+        <div class="habit-meta">${meta}</div>
+      </div>
+      <button class="habit-conf ${isConfirmed?'done':''}" onclick="aiConfirmHabit(${p.room},${p.hour},this)">
+        ${isConfirmed ? 'Đã xác nhận' : 'Xác nhận'}
+      </button>
+    </div>`;
+  }).join('');
+}
+
+function aiConfirmHabit(room, hour, btn) {
+  if (!aiState.habits) aiState.habits = [];
+  if (!aiState.habits.some(h => h.room === room && h.hour === hour)) {
+    aiState.habits.push({ room, hour, confirmedAt: Date.now() });
+    aiSave(aiState);
+  }
+  btn.textContent = 'Đã xác nhận';
+  btn.className = 'habit-conf done';
+  btn.closest('.habit-item').classList.add('confirmed');
+  btn.closest('.habit-item').querySelector('.habit-icon').textContent = '✅';
+}
+
+function todayKey() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+/* ── Patch sync() để gọi AI sau mỗi lần lấy data ── */
+const _origSync = sync;
+async function sync() {
+  try {
+    const res = await fetch(apiUrl('/state'), {
+      signal: AbortSignal.timeout(4000),
+      cache: 'no-store',
+      headers: {'Cache-Control': 'no-cache'}
+    });
+    const d = await res.json();
+    const dist = parseFloat(d.dist);
+    nguongCua = d.nguongCua || 80;
+
+    document.getElementById('msDist').textContent = dist > 0 ? dist.toFixed(1) + ' cm' : '-- cm';
+    document.getElementById('msDistSub').textContent = dist > 0 && dist < nguongCua ? '⚠ CÓ VẬT THỂ' : 'HC-SR04 · OK';
+    document.getElementById('msCount').textContent = d.sonarCount || 0;
+    document.getElementById('msMic').textContent = d.micRaw != null ? d.micRaw : (d.nguongMic || '--');
+    const micSub = document.getElementById('msMicSub');
+    if (micSub) micSub.innerHTML = 'Mic raw · ngưỡng ' + (d.nguongMic || '--');
+
+    pushDist(dist);
+
+    document.getElementById('sonarCount').textContent = d.sonarCount || 0;
+    if (dist < 0) {
+      document.getElementById('sonarBig').textContent = '--';
+      document.getElementById('sonarStatus').textContent = 'Ngoài tầm đo';
+      document.getElementById('sonarStatus').style.color = 'var(--text2)';
+    } else {
+      document.getElementById('sonarBig').textContent = dist.toFixed(1);
+      const isDanger = dist < nguongCua;
+      document.getElementById('sonarBig').style.color = isDanger ? 'var(--red)' : 'var(--cyan)';
+      document.getElementById('sonarStatus').textContent = isDanger ? '⚠ CÓ VẬT THỂ / NGƯỜI (<' + nguongCua + 'cm)' : '✔ Không có gì (' + dist.toFixed(1) + 'cm)';
+      document.getElementById('sonarStatus').style.color = isDanger ? 'var(--red)' : 'var(--text2)';
+    }
+
+    updateGaugeMic(d.nguongMic || 700);
+    updateGaugeGas(d.gas);
+    updateTimeline(d.rooms);
+
+    // Cập nhật trạng thái 4 phòng đồng thời
+    if(d.rooms){
+      const strip=document.getElementById('roomStatusStrip');
+      if(strip)strip.innerHTML=d.rooms.map((r,i)=>`
+        <div class="mini-stat ${r.on?'c-green':'c-cyan'}" style="text-align:center">
+          <div class="ms-lbl">PHÒNG ${i+1}</div>
+          <div class="ms-val" style="font-size:1rem">${r.on?'BẬT':'TẮT'}</div>
+          <div class="ms-sub">IR: ${r.count||0}</div>
+        </div>`).join('');
+    }
+    if(typeof d.ldrToi!=='undefined'){
+      const ldrEl=document.getElementById('msLdr');
+      if(ldrEl){ldrEl.textContent=d.ldrToi?'TỐI':'SÁNG';ldrEl.style.color=d.ldrToi?'var(--purple)':'var(--orange)'}
+    }
+
+    if (d.alertLog && d.alertLog.length > 0) {
+      document.getElementById('alertLog').innerHTML = d.alertLog.map(l => {
+        const cls = l.includes('GAS') ? 'gas' : l.includes('AM THANH') ? 'sound' : '';
+        return `<div class="log-item ${cls}">${l}</div>`;
+      }).join('');
+      document.getElementById('logBadge').textContent = d.alertLog.length + ' sự kiện';
+    }
+
+    document.getElementById('liveDot').className = 'live-dot';
+    document.getElementById('connLabel').textContent = 'ONLINE';
+    document.getElementById('connPill').className = 'conn-pill';
+
+    // 🤖 Cập nhật AI
+    aiUpdate(d);
+    // 📊 Cập nhật preview báo cáo
+    updateExportPreview(d, null);
+
+  } catch (e) {
+    document.getElementById('liveDot').className = 'live-dot err';
+    document.getElementById('connLabel').textContent = 'MẤT KẾT NỐI';
+    document.getElementById('connPill').className = 'conn-pill err';
+  }
+}
+
+let syncBusy = false;
+async function syncLoop() { if (!syncBusy) { syncBusy = true; await sync(); syncBusy = false; } }
+let syncDHTBusy = false;
+async function syncDHTLoop() { if (!syncDHTBusy) { syncDHTBusy = true; await syncDHT(); syncDHTBusy = false; } }
+
+syncLoop(); syncDHTLoop();
+setInterval(syncLoop, 1500);
+setInterval(syncDHTLoop, 4000);
+// AI habits re-render mỗi 5 phút
+setInterval(() => aiUpdateHabits(todayKey()), 300000);
+
+/* ============================================================
+   HEATMAP ENGINE
+   ============================================================ */
+const HM_ROOMS = ['Phòng 1','Phòng 2','Phòng 3','Phòng 4'];
+const HM_COLORS = ['#0c1526','#0e3a2f','#0d5c3a','#10b981','#34d399','#6ee7b7'];
+
+// Lấy 7 ngày gần nhất
+function getLast7Days() {
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    const key = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    const label = (i === 0 ? 'Hôm nay' : i === 1 ? 'Hôm qua' : d.toLocaleDateString('vi-VN',{weekday:'short',day:'numeric'}));
+    days.push({ key, label });
+  }
+  return days;
+}
+
+// Tính số phút bật của phòng i vào giờ h trong ngày key
+function hmGetMinutes(key, roomIdx, hour) {
+  const dayData = aiState.history[key];
+  if (!dayData) return 0;
+  const sessions = dayData['r' + roomIdx] || [];
+  let ms = 0;
+  sessions.forEach(s => {
+    const start = new Date(s.on);
+    const end = s.off ? new Date(s.off) : new Date();
+    // Chỉ lấy phần trong giờ h
+    const slotStart = new Date(start);
+    slotStart.setHours(hour, 0, 0, 0);
+    const slotEnd = new Date(start);
+    slotEnd.setHours(hour, 59, 59, 999);
+    const overlapStart = Math.max(start.getTime(), slotStart.getTime());
+    const overlapEnd   = Math.min(end.getTime(),   slotEnd.getTime());
+    if (overlapEnd > overlapStart) ms += overlapEnd - overlapStart;
+  });
+  return ms / 60000; // → phút
+}
+
+function hmColor(minutes) {
+  if (minutes <= 0)  return HM_COLORS[0];
+  if (minutes < 5)   return HM_COLORS[1];
+  if (minutes < 15)  return HM_COLORS[2];
+  if (minutes < 30)  return HM_COLORS[3];
+  if (minutes < 50)  return HM_COLORS[4];
+  return HM_COLORS[5];
+}
+
+// Tooltip element
+const hmTip = document.createElement('div');
+hmTip.className = 'hm-tooltip';
+document.body.appendChild(hmTip);
+
+function buildHeatmap() {
+  const days = getLast7Days();
+  const hours = Array.from({length:24}, (_,i) => i);
+  const table = document.getElementById('heatmapTable');
+  if (!table) return;
+
+  let totalMinutes = 0;
+
+  // Header row (giờ)
+  let html = '<thead><tr><th></th>';
+  hours.forEach(h => {
+    html += `<th>${h % 3 === 0 ? String(h).padStart(2,'0')+'h' : ''}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  // Mỗi phòng × 7 ngày → gộp theo phòng, trục X = giờ, trục Y = ngày
+  // Layout: rows = phòng+ngày, cols = giờ
+  HM_ROOMS.forEach((rName, rIdx) => {
+    days.forEach((day, dIdx) => {
+      html += `<tr><td class="row-label">${dIdx === 0 ? rName : ''}<span style="color:var(--text3);font-weight:400;font-size:.52rem"> ${day.label}</span></td>`;
+      hours.forEach(h => {
+        const mins = hmGetMinutes(day.key, rIdx, h);
+        totalMinutes += mins;
+        const color = hmColor(mins);
+        const tip = `${rName} · ${day.label} · ${String(h).padStart(2,'0')}:00 — ${mins > 0 ? mins.toFixed(0) + ' phút bật' : 'Tắt'}`;
+        html += `<td style="background:${color}" 
+          onmouseenter="hmShowTip(event,'${tip}')" 
+          onmouseleave="hmHideTip()"
+          onmousemove="hmMoveTip(event)"></td>`;
+      });
+      html += '</tr>';
+    });
+    // Dòng spacer giữa các phòng
+    if (rIdx < 3) html += `<tr><td colspan="25" style="height:8px"></td></tr>`;
+  });
+
+  html += '</tbody>';
+  table.innerHTML = html;
+
+  const totalHours = (totalMinutes / 60).toFixed(1);
+  const badge = document.getElementById('hmBadge');
+  if (badge) badge.textContent = totalHours + ' giờ tổng · 7 ngày';
+}
+
+function hmShowTip(e, text) {
+  hmTip.textContent = text;
+  hmTip.style.display = 'block';
+  hmMoveTip(e);
+}
+function hmMoveTip(e) {
+  hmTip.style.left = (e.clientX + 14) + 'px';
+  hmTip.style.top  = (e.clientY - 30) + 'px';
+}
+function hmHideTip() { hmTip.style.display = 'none'; }
+
+// Build lần đầu + mỗi 30s
+buildHeatmap();
+setInterval(buildHeatmap, 30000);
+
+/* ============================================================
+   EXPORT PREVIEW — cập nhật khi có data mới
+   ============================================================ */
+let _lastDHTTemp = '--', _lastAlertCount = 0, _lastSonarCount = 0;
+
+function updateExportPreview(d, dht) {
+  if (dht && dht.temp) _lastDHTTemp = dht.temp.toFixed(1) + ' °C';
+  if (d && d.alertLog) _lastAlertCount = d.alertLog.length;
+  if (d && d.sonarCount) _lastSonarCount = d.sonarCount;
+
+  const kwhEl = document.getElementById('prev-kwh');
+  const tempEl = document.getElementById('prev-temp');
+  const alertsEl = document.getElementById('prev-alerts');
+  const countEl = document.getElementById('prev-count');
+  const dateEl = document.getElementById('reportDateBadge');
+
+  if (kwhEl) kwhEl.textContent = document.getElementById('energyKwh')?.textContent + ' kWh' || '--';
+  if (tempEl) tempEl.textContent = _lastDHTTemp;
+  if (alertsEl) alertsEl.textContent = _lastAlertCount + ' lần';
+  if (countEl) countEl.textContent = _lastSonarCount + ' lượt';
+  if (dateEl) dateEl.textContent = new Date().toLocaleDateString('vi-VN');
+}
+
+/* ============================================================
+   EXPORT PDF
+   ============================================================ */
+async function exportPDF() {
+  const btn = document.querySelector('.export-btn.pdf');
+  btn.textContent = '⏳ Đang tạo PDF...';
+  btn.disabled = true;
+
+  try {
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const W = 210, margin = 14;
+    let y = 0;
+
+    // ── Header ──
+    doc.setFillColor(10, 15, 30);
+    doc.rect(0, 0, W, 38, 'F');
+    doc.setFillColor(34, 211, 238);
+    doc.rect(0, 0, 3, 38, 'F');
+
+    doc.setTextColor(34, 211, 238);
+    doc.setFontSize(16);
+    doc.setFont('helvetica','bold');
+    doc.text('NHA THONG MINH', margin + 6, 14);
+
+    doc.setTextColor(180, 200, 220);
+    doc.setFontSize(8);
+    doc.setFont('helvetica','normal');
+    doc.text('BAO CAO HE THONG · Smart Home Dashboard', margin + 6, 21);
+    doc.text('Ngay xuat: ' + new Date().toLocaleString('vi-VN'), margin + 6, 27);
+    doc.text('Tao boi: Monitor AI v4', margin + 6, 33);
+
+    y = 48;
+
+    // ── Tổng quan ──
+    doc.setFillColor(16, 24, 40);
+    doc.roundedRect(margin, y, W - margin*2, 44, 3, 3, 'F');
+    doc.setDrawColor(34, 211, 238);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(margin, y, W - margin*2, 44, 3, 3, 'S');
+
+    doc.setTextColor(34, 211, 238);
+    doc.setFontSize(9);
+    doc.setFont('helvetica','bold');
+    doc.text('TONG QUAN HOM NAY', margin + 6, y + 8);
+
+    const kwh = document.getElementById('energyKwh')?.textContent || '0.000';
+    const cost = document.getElementById('energyCost')?.textContent || '0';
+    const forecast = document.getElementById('energyForecast')?.textContent || '--';
+    const anomalyScore = document.getElementById('anomalyScore')?.textContent || '0';
+
+    const stats = [
+      ['Tieu thu dien', kwh + ' kWh', '~' + cost + 'd'],
+      ['Du bao cuoi ngay', forecast, ''],
+      ['Diem bat thuong AI', anomalyScore + '/100', anomalyScore >= 60 ? '! CANH BAO' : 'An toan'],
+      ['Nhiet do', _lastDHTTemp, ''],
+      ['Luot qua cua', _lastSonarCount + ' luot', ''],
+      ['So canh bao', _lastAlertCount + ' lan', ''],
+    ];
+
+    doc.setFontSize(8);
+    stats.forEach((row, i) => {
+      const col = i % 3;
+      const r   = Math.floor(i / 3);
+      const x   = margin + 6 + col * 58;
+      const ry  = y + 16 + r * 12;
+      doc.setTextColor(120, 140, 170);
+      doc.setFont('helvetica','normal');
+      doc.text(row[0], x, ry);
+      doc.setTextColor(220, 235, 255);
+      doc.setFont('helvetica','bold');
+      doc.text(row[1], x, ry + 5);
+      if (row[2]) {
+        doc.setTextColor(34, 211, 238);
+        doc.setFontSize(7);
+        doc.text(row[2], x, ry + 9);
+        doc.setFontSize(8);
+      }
+    });
+
+    y += 54;
+
+    // ── Trạng thái phòng ──
+    doc.setTextColor(167, 139, 250);
+    doc.setFontSize(9);
+    doc.setFont('helvetica','bold');
+    doc.text('TRANG THAI PHONG', margin, y);
+    y += 4;
+
+    const roomRows = [];
+    const energyFills = document.querySelectorAll('.energy-row');
+    energyFills.forEach((row, i) => {
+      const vals = row.querySelectorAll('div');
+      const name = vals[0]?.textContent || ('Phong ' + (i+1));
+      const kwh2 = vals[2]?.textContent || '--';
+      roomRows.push([name, kwh2, (i < 4 && tlRoomOn[i]) ? 'BAT' : 'TAT']);
+    });
+
+    doc.autoTable({
+      startY: y,
+      head: [['Phong', 'Tieu thu (kWh)', 'Trang thai']],
+      body: roomRows.length ? roomRows : [['Phong 1','--','--'],['Phong 2','--','--'],['Phong 3','--','--'],['Phong 4','--','--']],
+      styles: { fontSize: 8, cellPadding: 3, fillColor: [16, 24, 40], textColor: [200, 220, 240], lineColor: [40, 60, 90] },
+      headStyles: { fillColor: [30, 40, 70], textColor: [34, 211, 238], fontStyle: 'bold' },
+      alternateRowStyles: { fillColor: [20, 30, 55] },
+      margin: { left: margin, right: margin },
+    });
+
+    y = doc.lastAutoTable.finalY + 10;
+
+    // ── Log cảnh báo ──
+    doc.setTextColor(239, 68, 68);
+    doc.setFontSize(9);
+    doc.setFont('helvetica','bold');
+    doc.text('LOG CANH BAO', margin, y);
+    y += 4;
+
+    const alertItems = document.querySelectorAll('#alertLog .log-item');
+    const alertRows = alertItems.length > 0
+      ? Array.from(alertItems).map(el => [el.textContent])
+      : [['Khong co canh bao nao duoc ghi nhan.']];
+
+    doc.autoTable({
+      startY: y,
+      head: [['Noi dung canh bao']],
+      body: alertRows,
+      styles: { fontSize: 7.5, cellPadding: 3, fillColor: [20, 10, 10], textColor: [220, 180, 180], lineColor: [80, 30, 30] },
+      headStyles: { fillColor: [60, 20, 20], textColor: [239, 68, 68], fontStyle: 'bold' },
+      margin: { left: margin, right: margin },
+    });
+
+    y = doc.lastAutoTable.finalY + 10;
+
+    // ── AI Insights ──
+    if (y > 240) { doc.addPage(); y = 20; }
+
+    doc.setTextColor(52, 211, 153);
+    doc.setFontSize(9);
+    doc.setFont('helvetica','bold');
+    doc.text('AI INSIGHTS · PHAT HIEN BAT THUONG', margin, y);
+    y += 4;
+
+    const aiLogRows = (aiState.anomalyLog || []).slice(0, 10).flatMap(entry =>
+      entry.events.map(ev => [entry.time, ev.text.replace(/[^\x00-\x7F]/g,''), String(entry.score)])
+    );
+
+    doc.autoTable({
+      startY: y,
+      head: [['Thoi gian', 'Su kien', 'Diem']],
+      body: aiLogRows.length ? aiLogRows : [['--', 'Khong co su kien bat thuong', '0']],
+      styles: { fontSize: 7.5, cellPadding: 3, fillColor: [10, 20, 16], textColor: [180, 230, 200], lineColor: [30, 70, 50] },
+      headStyles: { fillColor: [10, 50, 35], textColor: [52, 211, 153], fontStyle: 'bold' },
+      columnStyles: { 0: {cellWidth: 25}, 2: {cellWidth: 18, halign:'center'} },
+      margin: { left: margin, right: margin },
+    });
+
+    // ── Footer ──
+    const pageCount = doc.getNumberOfPages();
+    for (let p = 1; p <= pageCount; p++) {
+      doc.setPage(p);
+      doc.setFillColor(10, 15, 30);
+      doc.rect(0, 287, W, 10, 'F');
+      doc.setTextColor(80, 100, 130);
+      doc.setFontSize(7);
+      doc.setFont('helvetica','normal');
+      doc.text('Smart Home Monitor AI · ' + new Date().toLocaleDateString('vi-VN'), margin, 293);
+      doc.text('Trang ' + p + '/' + pageCount, W - margin, 293, {align:'right'});
+    }
+
+    const filename = 'SmartHome_BaoCao_' + todayKey() + '.pdf';
+    doc.save(filename);
+  } catch(err) {
+    alert('Lỗi tạo PDF: ' + err.message);
+  }
+
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 15V3m0 12-4-4m4 4 4-4M2 17l.621 2.485A2 2 0 0 0 4.561 21h14.878a2 2 0 0 0 1.94-1.515L22 17"/></svg> TẢI XUỐNG PDF';
+  btn.disabled = false;
+}
+
+/* ============================================================
+   EXPORT EXCEL
+   ============================================================ */
+function exportExcel() {
+  const btn = document.querySelector('.export-btn.excel');
+  btn.textContent = '⏳ Đang tạo Excel...';
+  btn.disabled = true;
+
+  try {
+    const wb = XLSX.utils.book_new();
+    const now = new Date();
+    const dateStr = now.toLocaleString('vi-VN');
+
+    // ── Sheet 1: Tổng quan ──
+    const kwh = document.getElementById('energyKwh')?.textContent || '0';
+    const cost = document.getElementById('energyCost')?.textContent || '0';
+    const forecast = document.getElementById('energyForecast')?.textContent || '--';
+
+    const ws1Data = [
+      ['BÁO CÁO HỆ THỐNG NHÀ THÔNG MINH'],
+      ['Ngày xuất:', dateStr],
+      [],
+      ['CHỈ SỐ', 'GIÁ TRỊ', 'GHI CHÚ'],
+      ['Tiêu thụ điện hôm nay (kWh)', kwh, '12W/bóng LED'],
+      ['Chi phí ước tính', cost + 'đ', '~3000đ/kWh'],
+      ['Dự báo cuối ngày', forecast, 'Dựa trên xu hướng hiện tại'],
+      ['Nhiệt độ', _lastDHTTemp, 'Cảm biến DHT'],
+      ['Điểm bất thường AI', document.getElementById('anomalyScore')?.textContent + '/100', 'AI phân tích'],
+      ['Lượt qua cửa', _lastSonarCount, 'Cảm biến siêu âm'],
+      ['Số cảnh báo', _lastAlertCount, 'Log hệ thống'],
+      [],
+      ['TRẠNG THÁI PHÒNG', '', ''],
+      ['Phòng', 'Trạng thái', 'Tiêu thụ (kWh)'],
+    ];
+
+    const roomRows2 = document.querySelectorAll('.energy-row');
+    roomRows2.forEach((row, i) => {
+      const vals = row.querySelectorAll('div');
+      ws1Data.push([
+        vals[0]?.textContent || ('Phòng ' + (i+1)),
+        (tlRoomOn[i] ? 'BẬT' : 'TẮT'),
+        vals[2]?.textContent || '--'
+      ]);
+    });
+
+    const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
+    ws1['!cols'] = [{wch:35},{wch:20},{wch:30}];
+    XLSX.utils.book_append_sheet(wb, ws1, 'Tổng quan');
+
+    // ── Sheet 2: Lịch sử bật tắt phòng ──
+    const ws2Data = [['LỊCH SỬ BẬT TẮT PHÒNG'],['Ngày','Phòng','Bật lúc','Tắt lúc','Thời gian (phút)']];
+    const history = aiState.history || {};
+    Object.keys(history).sort().reverse().slice(0, 7).forEach(day => {
+      [0,1,2,3].forEach(ri => {
+        const sessions = history[day]['r'+ri] || [];
+        sessions.forEach(s => {
+          const onTime = new Date(s.on).toLocaleTimeString('vi-VN');
+          const offTime = s.off ? new Date(s.off).toLocaleTimeString('vi-VN') : 'Đang bật';
+          const mins = s.off ? ((s.off - s.on)/60000).toFixed(1) : '--';
+          ws2Data.push([day, 'Phòng '+(ri+1), onTime, offTime, mins]);
+        });
+      });
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(ws2Data);
+    ws2['!cols'] = [{wch:14},{wch:10},{wch:12},{wch:12},{wch:16}];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Chi tiết phòng');
+
+    // ── Sheet 3: Log cảnh báo ──
+    const ws3Data = [['LOG CẢNH BÁO HỆ THỐNG'],['Nội dung']];
+    const alertItems2 = document.querySelectorAll('#alertLog .log-item');
+    if (alertItems2.length > 0) {
+      alertItems2.forEach(el => ws3Data.push([el.textContent]));
+    } else {
+      ws3Data.push(['Không có cảnh báo nào.']);
+    }
+    const ws3 = XLSX.utils.aoa_to_sheet(ws3Data);
+    ws3['!cols'] = [{wch:60}];
+    XLSX.utils.book_append_sheet(wb, ws3, 'Log cảnh báo');
+
+    // ── Sheet 4: AI bất thường ──
+    const ws4Data = [['LOG AI · PHÁT HIỆN BẤT THƯỜNG'],['Thời gian','Sự kiện','Điểm nghi ngờ']];
+    (aiState.anomalyLog || []).forEach(entry => {
+      entry.events.forEach(ev => {
+        ws4Data.push([entry.time, ev.text, entry.score]);
+      });
+    });
+    if (ws4Data.length === 2) ws4Data.push(['--','Không có sự kiện bất thường','0']);
+    const ws4 = XLSX.utils.aoa_to_sheet(ws4Data);
+    ws4['!cols'] = [{wch:14},{wch:60},{wch:14}];
+    XLSX.utils.book_append_sheet(wb, ws4, 'AI bất thường');
+
+    const filename = 'SmartHome_BaoCao_' + todayKey() + '.xlsx';
+    XLSX.writeFile(wb, filename);
+  } catch(err) {
+    alert('Lỗi tạo Excel: ' + err.message);
+  }
+
+  btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 15V3m0 12-4-4m4 4 4-4M2 17l.621 2.485A2 2 0 0 0 4.561 21h14.878a2 2 0 0 0 1.94-1.515L22 17"/></svg> TẢI XUỐNG EXCEL';
+  btn.disabled = false;
+}
+
+// syncDHT đã được gộp vào hàm gốc ở trên — không cần patch thêm
+
+</script>
+</body>
+</html>
